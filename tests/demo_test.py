@@ -45,6 +45,7 @@ class DemoTest(unittest.TestCase):
         self.assertCountEqual(edges, [('tavern','cellar'), ('cellar','tavern'),
                                       ('cellar','ravine'), ('ravine','cellar')])
 
+    @unittest.skipUnless(all(p.is_file() for p in demo.SOURCE.values()), 'Optional private map fixtures absent from data/')
     def test_archives(self):
         with tempfile.TemporaryDirectory() as tmp:
             demo.build(Path(tmp), demo.SOURCE)

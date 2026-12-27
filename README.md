@@ -1,17 +1,56 @@
-# Wayfarer · UVTT v2 for Foundry 14
-GM-only local archive importer. Walk a token from Willowcross Tavern down the stairs into its cellar and out to Basalt Ravine — native documents, no separate renderer. No remote code, DRM handling, external asset requests, campaign secrets or v13 migrations. Copy module/ to Data/modules/uvtt-native and enable in a new world. Run node --test tests/*.test.mjs with Node 24. Keep credentials and private maps outside the repository.
-## Use
+# Wayfarer • UVTT v2 Importer (Alpha)
 
-On Foundry 14, enable **Wayfarer** in Manage Modules. In Scenes → Import UVTT v2 choose all connected `.uvtt2z`/`.gvtt` files at once. Check previews and warnings, choose spacing in scene units, global illumination, vision and confirmation, then import. Activate the scene you want. Originals are not edited. Re-import creates separate copies. If an import fails, check the reported world subdirectory for unused media. Scene documents created by the failed batch are rolled back. Large uploads are subject to your server's limits.
+**Early alpha—needs testing.** Targets UVTT v2.0.0-rc2, a draft that may change. Try it in a disposable Foundry v14 world first; compatibility is not certified.
 
-## Mapping and compatibility
+Wayfarer imports local UVTT v2 `.uvtt2z` and `.gvtt` campaign archives as editable native Foundry scenes, levels, walls, lighting, regions, ambient sounds and linked teleport routes. There is no alternate map renderer.
 
-Targets [UVTT v2 rc2](https://universalvtt.org/UNIVERSAL_VTT_V2_SPEC.html) §8 and the [reference files](https://github.com/TheGeolama/uvtt-v2-specification/tree/1ac5b6b9fa56475208b3308cf8e58913ececd236/samples), not a conformance certification. Local ZIP32 STORE/DEFLATE, manifest.json → map_catalog[].path → geometry.json and entities.json. Use image.uri per entry to remove ambiguity. Coordinates in grid units relative to map_origin; grid_size is pixel pitch, height/lighting distances in map units. Square, hex and gridless; isometric uses a flat gridless fallback. Same-file compatible grids and dimensions with distinct z_index stack into levels. Uncheck stacking to create separate scenes. Elevations use z_index × spacing. Set floor spacing high enough for scene features.
+## Install
 
-- Walls and portals: line and cubic paths, 0.05 corner snapping, per-direction and independent movement, sight, light and sound. Secret, locked and open doors; windows are interactive. Curved and asymmetric doors can create several independent handles. Wall height and illusion disbelief are metadata, not per-token simulation.
-- Native regions for zones and landings. Difficult terrain modifies walking cost; hazards include an opt-in disabled pause. Overheads use rectangular tiles plus polygonal weather shelters. Torch animation, cone light and radial audio are approximations. Global weather uses native presets; local emitters keep footprints, not custom particles. No global music playback. No downloaded scripts, arbitrary macro execution, protected-media unlocking or off-site fetches.
-- Teleport Token behaviors resolve internal://slug#landing and relative://archive.uvtt2z#landing in the selected batch. Unresolved routes block import. Use distinct landing squares beside triggers. Interaction prompts and relative placement are available. Door dependencies synchronize enabled state with a connected active GM and the module enabled; these are convenience controls, not permissions. Movement-mode restrictions and custom effects are not enforced. Arrival height is the destination floor. GM-managed standard links, maps, walls, lights and movement regions remain native when the importer is disabled.
+In Foundry v14, open **Setup → Add-on Modules → Install Module** and paste the manifest URL:
 
-## Local checks
+`https://github.com/halr9000/uvtt-native/releases/download/v1.0.1-alpha.1/module.json`
 
-`node --test tests/*.test.mjs` and `python3 -m unittest discover -s tests -p '*_test.py'` (Pillow and the two private source maps). Build sample archives with `python3 tools/demo.py --tavern PATH --ravine PATH --output DIR` using Willowcross Tavern and Basalt Ravine, not generic maps. `tools/demo.py` is a fixture authoring tool, not a generic v1 upgrader. The installable module itself needs neither Python nor Node dependencies. Credentials and source art are not part of this module.
+Or download `uvtt-native.zip` from that alpha release and extract its module folder into your Foundry data directory's `Data/modules/uvtt-native/`. Then refresh Setup. In the target world, use **Manage Modules → Wayfarer • UVTT v2 Importer (Alpha) → Enable**.
+
+## Import maps
+
+1. Open the world's **Scenes** directory and choose **Import UVTT v2**.
+2. Select connected archives together so their cross-map routes can resolve.
+3. Review the image previews, level grouping, warnings and travel links. Choose the options appropriate to the maps, then import.
+4. Activate the created scene. Files are kept under that world's `wayfarer-*` directory. Source archives are not edited. Re-import creates a new copy; a failed import rolls back scene documents but may leave unused uploaded files.
+
+## What translates
+
+| UVTT data | Foundry result |
+|---|---|
+| Square/hex/gridless maps | Scenes and native scene grids |
+| Stacked compatible floors | Native scene levels |
+| Segmented, curved and asymmetric walls | Walls, doors and windows with independent senses and directional restrictions |
+| Lighting | Native ambient lights and animation settings |
+| Difficult terrain, hazards, overheads | Native regions, tiles and environmental presets |
+| Linked landings and teleports | Native regions with teleport-token behaviors |
+| Local audio zones | Native positional looping ambient sounds, with radial attenuation approximations |
+
+Unsupported or approximated UVTT properties are disclosed in the importer preview; arbitrary archive scripts are never executed. Sound occlusion, isometric projection, animation effects and per-player illusions have limits. Importing disables none of the GM-managed map, wall, lighting, sound or region documents if Wayfarer is later disabled.
+
+## Included screenshots
+
+![Bellwood map artwork](screenshots/bellwood-map.jpg)
+
+![Bellwood Listening Woods rendered in Foundry](screenshots/bellwood-foundry.png)
+
+![Bellwood archive preview in the Foundry importer](screenshots/bellwood-import-crop.png)
+
+## Audio test
+
+Bellwood Listening Woods is a small `.uvtt2z` example linked from the alpha release. It includes three distinct procedural OGG bird loops and three audio zones. In Foundry v14, a token walked from the silent clearing toward the north, west and east tree zones: the corresponding sounds loaded and played with distance-dependent volume, then faded/stopped back in the clearing. All three bundled audio files returned HTTP 200. That verifies Foundry's audio playback state and attenuation in the test browser; human listening and speaker/headphone balance still need real-user testing.
+
+## Compatibility and testing
+
+- **Foundry:** v14 only (tested on 14.371). No v13 migration or dependency on SW5e.
+- **Specification:** UVTT v2.0.0-rc2. This RC can change; this importer is not a conformance certificate.
+- **Node tests:** `node --test tests/*.test.mjs`
+- **Python fixture tests:** `python3 -B -m unittest discover -s tests -p '*_test.py'` (requires Pillow and optional local fixtures in `data/`; skipped if those private fixtures aren't present).
+- The importer is a local-only GM workflow. It performs no remote asset fetches and no arbitrary macro/script execution.
+
+Please report what works and fails against your Foundry version and UVTT exporter in GitHub Issues. Treat this alpha as experimental; back up or use a disposable world before importing.

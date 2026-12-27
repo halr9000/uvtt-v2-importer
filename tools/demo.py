@@ -11,10 +11,10 @@ from zipfile import ZipFile, ZipInfo
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-INPUT = Path.home() / '.hermes/attachments'
-OUTPUT = Path.home() / 'workspace/one-offs/uvtt-native'
-SOURCE = {'tavern': INPUT / 'web-1f86f2a3125b93e9-willowcross-tavern.uvtt',
-          'ravine': INPUT / 'web-10feada3d7628423-basalt-ravine.uvtt'}
+INPUT = Path('data')
+OUTPUT = INPUT / 'demo'
+SOURCE = {'tavern': INPUT / 'willowcross-tavern.uvtt',
+          'ravine': INPUT / 'basalt-ravine.uvtt'}
 NAMES = {'tavern': 'Willowcross Tavern', 'cellar': 'Willowcross Cellar', 'ravine': 'Basalt Ravine'}
 # Each threshold pairs its painted trigger with the safe square on this side.
 THRESHOLDS = {
