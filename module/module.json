@@ -2,7 +2,7 @@
   "id": "uvtt-native",
   "title": "Wayfarer • UVTT v2 Importer (Alpha)",
   "version": "1.0.1-alpha.1",
-  "description": "Alpha: needs testing. Tracks UVTT 2.0.0 RC2, a draft that may change. Import native scenes, levels, walls, regions and ambient sounds from Scenes → Import UVTT v2. Test in a spare world first.",
+  "description": "Early alpha for testing. Imports UVTT v2.0.0-rc2 archives as native Foundry v14 scenes. The draft may change; test in a disposable world first.",
   "url": "https://github.com/halr9000/uvtt-native",
   "manifest": "https://github.com/halr9000/uvtt-native/releases/download/v1.0.1-alpha.1/module.json",
   "download": "https://github.com/halr9000/uvtt-native/releases/download/v1.0.1-alpha.1/uvtt-native.zip",

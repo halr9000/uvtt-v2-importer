@@ -41,10 +41,10 @@ function projection(m, manifest, warn) {
   } else if (kind === 'isometric' || kind === 'gridless') {
     type = 0;
     if (kind === 'isometric')
-      warn('Isometric art: Cartesian objects on a gridless scene; no perspective transform.');
+      warn('Isometric maps import gridless; no perspective transform is applied.');
   } else if (topo.type && kind !== 'square') throw Error('Unknown grid topology');
   if (dx !== dy && type === 1)
-    warn('Non-square pitch: art and vectors preserved, Foundry grid uses X pitch.');
+    warn('Map has different horizontal and vertical grid spacing; Foundry uses the horizontal spacing.');
   const grid = {
     type,
     size,
@@ -153,11 +153,11 @@ function extras(m, c, scene) {
           }
         : null);
     if (!center) {
-      c.warn(`Unsupported sound shape: ${z.id}`);
+      c.warn(`Unsupported audio zone shape: ${z.id}.`);
       continue;
     }
     const [x, y] = c.point(center);
-    if (pts) c.warn(`${z.id}: audio approximated by a radial source.`);
+    if (pts) c.warn(`${z.id}: audio zone converted to a circular sound source.`);
     scene.sounds.push({
       _id: c.id(),
       name: label(z.name ?? z.id),
@@ -186,7 +186,7 @@ function extras(m, c, scene) {
         scene.regions.push(
           region(c, w.name ?? w.id, bounds(w.bounds, c), { sourceId: w.id, emitter: w.type }),
         );
-      c.warn(`${w.id}: local or conflicting weather not rendered.`);
+      c.warn(`${w.id}: local or conflicting weather was not imported.`);
     }
   }
 }
@@ -304,7 +304,7 @@ export function translate(
     });
     s.regions.push(r);
     if (ev.type !== 'teleport') {
-      warn(`${ev.id}: retained ${ev.type} as an inert region.`);
+      warn(`${ev.id}: ${ev.type} was kept as an inactive region.`);
       continue;
     }
     const uri = ev.destination?.uri,
@@ -320,7 +320,7 @@ export function translate(
     );
     requireValue(
       hits.length === 1,
-      `Missing or ambiguous landing: ${uri}. Select all connected archives together.`,
+      `Route target not found or ambiguous: ${uri}. Select all connected archives together.`,
     );
     const dest = hits[0];
     let gate = null;
@@ -336,9 +336,9 @@ export function translate(
           ['open', 'closed', 'locked'].includes(x),
         ),
       };
-      warn(`${ev.id}: keep Wayfarer enabled for door synchronization.`);
+      warn(`${ev.id}: Keep Wayfarer enabled to sync this route with its door.`);
     }
-    if (ev.conditions?.allowed_modes?.length) warn(`${ev.id}: movement mode filter not enforced.`);
+    if (ev.conditions?.allowed_modes?.length) warn(`${ev.id}: Movement-mode filter was not applied.`);
     const system = {
       destinations: [`Scene.${dest.s._id}.Region.${dest.r._id}`],
       placement: ev.destination.relative_offset ? 'relative' : 'center',

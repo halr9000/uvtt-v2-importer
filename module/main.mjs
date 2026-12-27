@@ -1,8 +1,9 @@
 import { readArchive } from './archive.mjs';
 import { translate, MOD, gateClosed } from './translate.mjs';
+const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const id = () => foundry.utils.randomID();
 const gm = () => {
-  if (!game.user?.isGM) throw Error('GM permission required');
+  if (!game.user?.isGM) throw Error('Only a GM can import UVTT archives.');
 };
 const SceneDoc = () => CONFIG.Scene.documentClass;
 const check = (ok, msg) => {
@@ -17,7 +18,7 @@ async function inspect(files, options = {}) {
     batch = id();
   check(
     files.length && files.length <= 16 && [...files].reduce((n, f) => n + f.size, 0) <= 256 * 1024 ** 2,
-    'Choose up to 16 packages (256 MiB total).',
+    'Choose up to 16 archives (256 MiB total).',
   );
   const dir = `worlds/${game.world.id}/wayfarer-${batch.toLowerCase()}`;
   let bytes = 0;
@@ -26,10 +27,10 @@ async function inspect(files, options = {}) {
     packs.push(a);
     paths.set(a, new Map());
     for (const b of a.assets.values()) bytes += b.size;
-    check(bytes <= 320 * 1024 ** 2, 'Split this batch: over 320 MiB of media');
+    check(bytes <= 320 * 1024 ** 2, 'This batch has over 320 MiB of media. Import fewer archives at a time.');
     for (const m of a.maps) {
       const b = a.assets.get(m.image);
-      check(b?.type.startsWith('image/'), `Missing raster background: ${m.entry.slug}`);
+      check(b?.type.startsWith('image/'), `No background image found for ${m.entry.slug}.`);
       const bmp = await createImageBitmap(b);
       m.width = bmp.width;
       m.height = bmp.height;
@@ -77,14 +78,14 @@ async function install(plan, progress = () => {}) {
       const result = await picker.upload('data', dir, file, {}, { notify: false });
       check(result?.path === `${dir}/${file.name}`, `Could not upload ${file.name}`);
     }
-    progress('Creating scenes and linking regions…');
+    progress('Creating scenes and linking travel routes…');
     const C = SceneDoc();
     created = await C.createDocuments(scenes, {
       keepId: true,
       keepEmbeddedIds: true,
       renderSheet: false,
     });
-    check(created.length === scenes.length, 'Some scenes were not created');
+    check(created.length === scenes.length, 'Not all scenes were created.');
     for (const s of created) {
       const input = scenes.find((x) => x._id === s.id);
       check(input, 'Scene ID changed');
@@ -107,7 +108,7 @@ async function install(plan, progress = () => {}) {
         const { thumb } = await s.createThumbnail();
         if (thumb) await s.update({ thumb });
       } catch {
-        warnings.push(`Regenerate thumbnail for ${s.name} in Scenes.`);
+        warnings.push(`Thumbnail unavailable for ${s.name}; regenerate it from Scenes.`);
       }
     }
     return created;
@@ -116,7 +117,8 @@ async function install(plan, progress = () => {}) {
       (s) => s.flags[MOD]?.batch === batch && scenes.some((x) => x._id === s.id),
     );
     if (ours.length && !plan.committed) await SceneDoc().deleteDocuments(ours.map((s) => s.id));
-    throw Error(`${e.message} · Check unused media in ${dir}`);
+    const reason = e.message.replace(/[.!?]+$/, '');
+    throw Error(`${reason}. Some uploaded files may remain in ${dir}.`);
   } finally {
     busy = false;
   }
@@ -139,7 +141,7 @@ function open() {
  <section><label><input type="checkbox" name="stack" checked>Stack matching floors</label><label>Floor spacing <input type="number" name="floorHeight" min="1" max="1000" value="10"></label>
  <label><input type="checkbox" name="vision" checked>Token vision</label><label><input type="checkbox" name="daylight" checked>Global light</label>
  <label><input type="checkbox" name="interaction">Confirm travel</label></section>
- <div></div><output aria-live="polite">Select linked .uvtt2z or .gvtt files together.</output>
+ <div></div><output aria-live="polite">Select connected .uvtt2z or .gvtt archives together to keep their travel links.</output>
  <footer><button type="button">Cancel</button><button type="button" disabled>Import</button></footer>`;
   document.body.append(d);
   const [cancel, run] = d.querySelectorAll('button'),
@@ -172,7 +174,7 @@ function open() {
     clear();
     lock(true);
     out.className = '';
-    out.textContent = 'Reading maps…';
+    out.textContent = 'Checking maps…';
     try {
       const opts = Object.fromEntries(
         [...d.querySelectorAll('input[name]')].map((i) => [
@@ -189,7 +191,7 @@ function open() {
         img.src = URL.createObjectURL(plan.uploads.find((f) => bg.endsWith('/' + f.name)));
         urls.push(img.src);
         img.alt = '';
-        span.textContent = `${s.name} · ${s.levels.length} level(s)\n${s.walls.length} walls · ${s.lights.length} lights · ${s.regions.length} regions`;
+        span.textContent = `${s.name}\n${count(s.levels.length, 'level')} · ${count(s.walls.length, 'wall')} · ${count(s.lights.length, 'light')} · ${count(s.regions.length, 'region')}`;
         row.append(img, span);
         list.append(row);
       }
@@ -197,7 +199,7 @@ function open() {
         .flatMap((s) => s.regions)
         .filter((r) => r.behaviors.some((b) => b.type === 'teleportToken')).length;
       out.textContent = [`${routes} travel links`, ...plan.warnings].join('\n');
-      run.textContent = `Import ${plan.scenes.length} scene(s)`;
+      run.textContent = `Import ${count(plan.scenes.length, 'scene')}`;
     } catch (e) {
       plan = null;
       out.className = 'bad';
@@ -212,7 +214,7 @@ function open() {
     try {
       const docs = await install(plan, (m) => (out.textContent = m));
       plan.committed = true;
-      ui.notifications.info(`Wayfarer: ${docs.length} scene(s) imported.`);
+      ui.notifications.info(`Imported ${count(docs.length, 'scene')}.`);
       d.close();
     } catch (e) {
       console.error(e);

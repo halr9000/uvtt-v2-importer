@@ -117,7 +117,7 @@ function* segments(source, snap, pixel, ctx) {
   for (const command of source.path) {
     const target = endpoint(command);
     if (!target) {
-      ctx.warn(`${source.id}: invalid vector command; breaking path.`);
+      ctx.warn(`${source.id}: Invalid vector command; this path segment was skipped.`);
       start = undefined;
       continue;
     }
@@ -212,7 +212,7 @@ export function convertGeometry(geometry, ctx) {
   for (const kind of ['walls', 'portals'])
     for (const source of list(geometry[kind])) {
       if (!list(source?.path).length) {
-        ctx.warn(`${source?.id ?? kind}: missing vector path.`);
+        ctx.warn(`${source?.id ?? kind}: Vector path is missing.`);
         continue;
       }
       const states = {
@@ -220,7 +220,7 @@ export function convertGeometry(geometry, ctx) {
         disbelieved_by: list(source.states?.disbelieved_by).filter((id) => typeof id === 'string'),
       };
       if (states.disbelieved_by.length)
-        ctx.warn(`${source.id}: per-player disbelief retained in flags only.`);
+        ctx.warn(`${source.id}: Per-player wall disbelief is retained in metadata; Foundry does not apply it.`);
       const properties = wallProperties(source, kind === 'portals', states.ethereal);
       for (const c of segments(source, snap, pixel, ctx)) {
         if (walls.length >= 25000) throw Error('Too many wall segments on one floor');
@@ -231,7 +231,7 @@ export function convertGeometry(geometry, ctx) {
   for (const zone of list(geometry.zones)) {
     const points = polygon(zone?.path, (p) => pixel(snap(p)));
     if (!points) {
-      ctx.warn(`${zone?.id ?? 'Zone'}: invalid or collapsed polygon.`);
+      ctx.warn(`${zone?.id ?? 'Zone'}: Polygon is invalid or collapsed after map scaling.`);
       continue;
     }
     const traits = list(zone.traits).filter((tag) => typeof tag === 'string');
@@ -257,7 +257,7 @@ export function convertGeometry(geometry, ctx) {
   for (const source of list(geometry.overhead)) {
     const points = polygon(source?.polygon, pixel);
     if (!points) {
-      ctx.warn(`${source?.id ?? 'Overhead'}: invalid or collapsed polygon.`);
+      ctx.warn(`${source?.id ?? 'Overhead'}: Polygon is invalid or collapsed after map scaling.`);
       continue;
     }
     const elevation = Number.isFinite(source.height?.bottom) ? ctx.base + source.height.bottom : ctx.top;
@@ -268,7 +268,7 @@ export function convertGeometry(geometry, ctx) {
     const uri = source.image?.uri;
     const src = typeof uri === 'string' && uri && ctx.asset(uri);
     if (!src) {
-      ctx.warn(`${source.id}: no uploaded overhead image; retained shelter only.`);
+      ctx.warn(`${source.id}: No overhead image was imported; the shelter region remains.`);
       continue;
     }
     tiles.push(overheadTile(ctx, source, points, elevation, src));

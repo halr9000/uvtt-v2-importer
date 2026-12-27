@@ -21,7 +21,7 @@ function localPath(path) {
       path.length <= 512 &&
       !/[\\:%?#<>"|*\x00-\x1f\x7f-\x9f\ufeff]/u.test(path) &&
       path.split('/').every((part) => part && part.trim() === part && !part.endsWith('.')),
-    'Unsafe archive path or external URL',
+    'Unsafe archive path; external URLs are not allowed.',
   );
   return path;
 }
@@ -185,7 +185,7 @@ function mediaType(path, raw) {
       if (head.startsWith('OggS')) return 'audio/ogg';
       break;
   }
-  throw new Error('UVTT: Unsupported asset type or incorrect media signature');
+  throw new Error('UVTT: Unsupported file type or a file signature that does not match its extension.');
 }
 
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -389,7 +389,7 @@ export async function readArchive(file) {
     warnings = [];
   const receipt = entries.find((member) => member.name === 'manifest.hash');
   const hashes = receipt ? await readReceipt(bytes, receipt) : null;
-  if (!hashes) warnings.push('No manifest.hash receipt; checked ZIP CRCs only.');
+  if (!hashes) warnings.push('No manifest.hash file; ZIP CRCs were checked, but file hashes were not.');
   for (const member of entries) {
     if (member === receipt) continue;
     if (member.encrypted) {
