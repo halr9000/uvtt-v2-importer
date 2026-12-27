@@ -1,0 +1,118 @@
+name: uvtt-v2-spec-compliance
+
+# Every gate failure fails this workflow. Do not add continue-on-error to a spec
+# gate, and do not publish a release except through the `publish` job below: the
+# README installation instructions point at the release asset, so the tag push
+# must be the only way a build reaches users.
+#
+# Nothing here writes to upstream repositories or opens upstream issues.
+# Local equivalent of every gate: `node tools/ci-gates.mjs` (see CONTRIBUTING.md).
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  spec:
+    name: Spec gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      # Upstream snapshots and their commit pins are printed by gate 2 and gate 3:
+      # schemas/snapshots.json pins the two published schemas, tests/upstream/
+      # vendors the upstream suites from those same commits so a gate result can
+      # be reproduced later without network access.
+      - name: Gate 1 - Node test suite
+        run: node --test tests/*.test.mjs
+
+      - name: Gate 2 - Published schema validation (geometry + entities, both snapshots)
+        run: node tools/validate-schemas.mjs
+
+      - name: Gate 3 - Upstream conformance gates
+        run: node tests/conformance.mjs
+
+      - name: Gate 4 - Release packaging matches the tree and module.json URLs agree
+        run: node tools/package.mjs --out dist/uvtt-v2-importer.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uvtt-v2-importer-zip
+          path: dist/uvtt-v2-importer.zip
+          if-no-files-found: error
+
+  publish:
+    name: Release on tag
+    needs: spec
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # `github.ref` is safe here: this job only runs for tags pushed in this
+      # repository (`if: startsWith(github.ref, 'refs/tags/v')`), never for a
+      # pull request or fork ref.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      # Re-runs gates 1-4 on the tagged tree and fails the job on any failure, so
+      # the workflow run itself refuses to publish even if it were triggered
+      # without `needs: spec`.
+      - name: Refuse to publish unless every gate passes on the tag
+        run: node tools/ci-gates.mjs --release "$GITHUB_REF_NAME"
+
+      - name: Publish Foundry module release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prerelease=()
+          case "$GITHUB_REF_NAME" in
+            *-*) prerelease=(--prerelease) ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" \
+            dist/uvtt-v2-importer.zip \
+            module/module.json \
+            --title "UVTT v2 Importer ${GITHUB_REF_NAME#v}" \
+            --generate-notes \
+            "${prerelease[@]}"

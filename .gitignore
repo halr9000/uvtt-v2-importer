@@ -8,3 +8,4 @@ uploads/
 *password*
 data/
 __pycache__/
+dist/

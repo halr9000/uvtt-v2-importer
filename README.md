@@ -46,9 +46,10 @@ Import Willowcross and Basalt Ravine together to connect the cellar and the ravi
 Two upstream specification snapshots are exercised, because their archives differ: tag `v2.0.0` (portals use `line`) and `2.0.0-rc2` (portals use `path`, geometry has semantic zones). Both portal forms import as doors.
 
 ```bash
-node tests/conformance.mjs
-node --test tests/*.test.mjs
+node tools/ci-gates.mjs
 ```
+
+That runs every gate in the order CI runs them: Node tests, published schema validation (geometry + entities, both snapshots), the upstream conformance gates, and release packaging. Individual commands, the pinned upstream commits and the release procedure are in [CONTRIBUTING.md](CONTRIBUTING.md). A release is only published by the tag workflow, and only when all four gates pass on the tagged tree.
 
 `tests/conformance.mjs` prints one row per gate with the upstream version it ran against and exits non-zero on an unexpected failure. Fixtures are in `tests/fixtures/conformance/`, vendored upstream suites in `tests/upstream/`. It runs the Python suites with `python3` and the Go validator when `go` is installed (the Go rows report `SKIP` otherwise).
 
