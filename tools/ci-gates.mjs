@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run every spec gate in order, the same commands .github/workflows/ci.yml runs.
 //
-//   node tools/ci-gates.mjs                   # what the `spec` job runs (gates 1-4)
+//   node tools/ci-gates.mjs                   # what the `spec` job runs (gates 1-5)
 //   node tools/ci-gates.mjs --release v1.2.3  # what the `release` job runs before publishing
 //
 // Any gate that exits non-zero stops the run and, with --release, prints the
@@ -46,6 +46,7 @@ const gates = [
     name: 'Gate 4 - Release packaging matches the tree and module.json URLs agree',
     cmd: ['node', ...packageArgs],
   },
+  { name: 'Gate 5 - Prose: user-facing docs carry no AI-slop patterns', cmd: ['node', 'tools/prose-gate.mjs'] },
 ];
 
 let failed = null;

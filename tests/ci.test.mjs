@@ -21,6 +21,7 @@ const gateCommands = [
   'node tools/validate-schemas.mjs',
   'node tests/conformance.mjs',
   'node tools/package.mjs --out dist/uvtt-v2-importer.zip',
+  'node tools/prose-gate.mjs',
 ];
 
 test('the workflow runs every gate in order and never soft-fails one', () => {

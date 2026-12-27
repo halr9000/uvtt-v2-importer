@@ -61,6 +61,9 @@ jobs:
       - name: Gate 4 - Release packaging matches the tree and module.json URLs agree
         run: node tools/package.mjs --out dist/uvtt-v2-importer.zip
 
+      - name: 'Gate 5 - Prose: user-facing docs carry no AI-slop patterns'
+        run: node tools/prose-gate.mjs
+
       - uses: actions/upload-artifact@v4
         with:
           name: uvtt-v2-importer-zip
