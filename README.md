@@ -2,7 +2,7 @@
 
 Import [UVTT v2](https://universalvtt.org/) archives into **Foundry VTT v14** as editable scenes with walls, doors, lights, ambient sounds and teleport regions.
 
-This alpha targets the [RC2 specification](https://universalvtt.org/UNIVERSAL_VTT_V2_SPEC.html). Use a test world first.
+This beta targets the [RC2 specification](https://universalvtt.org/UNIVERSAL_VTT_V2_SPEC.html). Use a test world first.
 
 ## Install
 
@@ -10,7 +10,7 @@ This alpha targets the [RC2 specification](https://universalvtt.org/UNIVERSAL_VT
 2. Paste this **Manifest URL** and click **Install**:
 
    ```text
-   https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/module.json
+   https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.2-beta.1/module.json
    ```
 
 3. In your world, enable **UVTT v2 Importer** under **Game Settings → Manage Modules**.
@@ -26,7 +26,7 @@ Imported scenes remain playable without the module. Keep it enabled to sync trav
 
 ## Demo maps
 
-[Willowcross Tavern and Cellar](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/willowcross.uvtt2z) · [Basalt Ravine](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/ravine.uvtt2z) · [Bellwood Listening Woods](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/bellwood.uvtt2z)
+[Willowcross Tavern and Cellar](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.2-beta.1/willowcross.uvtt2z) · [Basalt Ravine](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.2-beta.1/ravine.uvtt2z) · [Bellwood Listening Woods](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.2-beta.1/bellwood.uvtt2z)
 
 Import Willowcross and Basalt Ravine together to connect the cellar and the ravine. Bellwood works on its own.
 
