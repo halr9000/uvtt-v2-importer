@@ -55,13 +55,18 @@ That runs every gate in the order CI runs them: Node tests, published schema val
 
 ## Known issues
 
-Beta 1 gets the demo maps onto the table, but some spec detail is lost in translation. [Full analysis](https://grim.taileffc7.ts.net/app/hermes-ssvae65y2a26/uvtt-v2-gaps.md) · [Tracking issue](https://github.com/halr9000/uvtt-v2-importer/issues/5)
+Some spec detail is still lost in translation. [Full analysis](https://grim.taileffc7.ts.net/app/hermes-ssvae65y2a26/uvtt-v2-gaps.md) · [Tracking issue](https://github.com/halr9000/uvtt-v2-importer/issues/5)
 
 - **Root single-map archives are rejected.** An archive without `map_catalog` (root `geometry.json` and `entities.json`, the layout the tagged Go validator expects) fails with `Invalid map_catalog`. The compound `map_catalog` layout used by the published demos and upstream generators is required.
-- **Travel can fire when it shouldn't.** A portal set inactive or hidden, or restricted by a key item or to flying tokens, still imports as an enabled teleport.
-- **GM-only and hidden content can become visible.** Not every visibility flag is carried over.
-- **Door state and secrecy can change.** A `type: secret` portal becomes a plain door, and a broken door imports closed and blocking.
-- **Behavior is thin.** Traps, switches, global music, weather emitters and the `hazardous`, `obscured` and `narrative_boundary` region types are partial or missing, and hex and isometric grids are approximate.
+- **Travel conditions are all-or-nothing.** Inactive or hidden routes, key-item gates and modes that exclude walking import as disabled regions, because Foundry cannot test a key or a movement mode. Two walking-compatible modes still fire for every mode. The importer enables a route through `toggleBehavior` or a door sync, not a condition check.
+- **GM-only is not a Foundry role for lights, sounds or walls.** A GM-only light, sound or tile is hidden from every user; a GM-only wall still blocks; a hidden wall or portal blocks nothing. Per-player illusions and wall disbelief are stored as flags only.
+- **Broken doors import open.** Foundry has open, closed and locked, so a `broken` door becomes an open door with a warning and `state: broken` in its flags. Door state artwork (`uri_open`, `uri_closed`, `uri_broken`) is not applied.
+- **Event actions are partial.** A trap pauses the game once on entry; `trigger_event` and `set_property` on `is_active`/`active`/`enabled` become `toggleBehavior` on `tokenEnter`; `play_sound`, door state changes and property edits on other documents are recorded in the region flags and warned about, not executed. `applyActiveEffect` is unused because archives define no effects. `sync_id` groups are recorded, not enforced.
+- **Hazards, obscuring and narrative zones are approximations.** A `hazardous` zone pauses the game once (its penalty and damage are game-system specific), `obscured` blocks sight across the region edge only, and `narrative_boundary` is a flagged region marker.
+- **Foundry weather is one preset per scene.** Emitter height decides which levels receive it and local emitters carve a hole out of the map, but emitter intensity, speed, angle, colour, wind and particle collision are not applied, and `embers`/`magic` have no preset.
+- **Roof art is a rectangle.** The weather shelter follows the roof polygon; the overhead image fills its bounding box.
+- **Sound coverage is approximate.** A polygon zone becomes a circle around its centroid, `fade_radius` extends the radius with cosine easing, and `muffling_factor` is not applied. A global playlist holds one track per `music`/`ambience` layer and plays them simultaneously.
+- **Grids are approximate.** Isometric maps import without a grid or skew correction, a hex `orientation` that contradicts its `offset` is warned about and the offset wins, and unequal `grid_size` axes use the horizontal spacing.
 
 ### Conformance gate exceptions
 
@@ -77,5 +82,4 @@ Recorded by `node tests/conformance.mjs` as `KNOWN`; each is an upstream contrad
 ## Limits
 
 - Up to 16 archives per import, 192 MiB per file and 256 MiB total.
-- Polygonal sound zones become circles. Isometric maps import without a grid or perspective correction.
 - A failed import may leave files in `worlds/<world-id>/uvtt-v2-importer-<batch>/`.
