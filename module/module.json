@@ -1,6 +1,10 @@
 {
- "id":"uvtt-native", "title":"Wayfarer • UVTT v2 Importer", "version":"1.0.0",
- "description":"Import local UVTT v2 campaign archives as native scene levels, walls, regions and linked travel routes. Open Scenes → Import UVTT v2.",
- "authors":[{"name":"Wayfarer"}], "compatibility":{"minimum":"14","verified":"14.371","maximum":"14"},
- "esmodules":["main.mjs"],"styles":["wayfarer.css"]
+  "id": "uvtt-native",
+  "title": "Wayfarer • UVTT v2 Importer",
+  "version": "1.0.0",
+  "description": "Import local UVTT v2 campaign archives as native scene levels, walls, regions and linked travel routes. Open Scenes → Import UVTT v2.",
+  "authors": [{ "name": "Wayfarer" }],
+  "compatibility": { "minimum": "14", "verified": "14.371", "maximum": "14" },
+  "esmodules": ["main.mjs"],
+  "styles": ["wayfarer.css"]
 }

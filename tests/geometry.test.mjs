@@ -1,29 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {convertGeometry} from '../module/geometry.mjs';
+import { convertGeometry } from '../module/geometry.mjs';
 
 function convert(geometry, options = {}) {
   let i = 0;
   const warnings = [];
   const ctx = {
-    id: () => String(++i).padStart(16, '0'), level: 'floor00000000001', base: 20, top: 40,
-    point: ({x, y}) => [Math.round(x * 100 + 10), Math.round(y * 100 + 50)],
-    asset: uri => `maps/${uri}`, warn: msg => warnings.push(msg), ...options
+    id: () => String(++i).padStart(16, '0'),
+    level: 'floor00000000001',
+    base: 20,
+    top: 40,
+    point: ({ x, y }) => [Math.round(x * 100 + 10), Math.round(y * 100 + 50)],
+    asset: (uri) => `maps/${uri}`,
+    warn: (msg) => warnings.push(msg),
+    ...options,
   };
-  return {...convertGeometry(geometry, ctx), warnings};
+  return { ...convertGeometry(geometry, ctx), warnings };
 }
-const p = (x, y) => ({x, y});
-const move = (x, y) => ({type: 'move', x, y});
-const line = (x, y) => ({type: 'line', x, y});
+test('reject dense snap clusters before quadratic work', () => {
+  assert.throws(
+    () =>
+      convert({
+        walls: [{ id: 'many', path: Array.from({ length: 600 }, (_, i) => ({ x: i / 100000, y: 1 })) }],
+      }),
+    /dense/,
+  );
+});
+const p = (x, y) => ({ x, y });
+const move = (x, y) => ({ type: 'move', x, y });
+const line = (x, y) => ({ type: 'line', x, y });
 const path = [move(1, 1), line(3, 1)];
-const flags = doc => doc.flags['uvtt-native'];
-const restrictions = w => [w.dir, w.light, w.move, w.sight, w.sound];
+const flags = (doc) => doc.flags['uvtt-native'];
+const restrictions = (w) => [w.dir, w.light, w.move, w.sight, w.sound];
 
 test('converts wall subpaths independently, retaining level, height and source', () => {
-  const height = {bottom: 1, top: 4.5};
-  const {walls, regions, tiles} = convert({walls: [{id: 'stone', height,
-    path: [...path, move(-2, 2), line(1, 3)]}]});
-  assert.deepEqual(walls.map(w => w.c), [[110, 150, 310, 150], [-190, 250, 110, 350]]);
+  const height = { bottom: 1, top: 4.5 };
+  const { walls, regions, tiles } = convert({
+    walls: [{ id: 'stone', height, path: [...path, move(-2, 2), line(1, 3)] }],
+  });
+  assert.deepEqual(
+    walls.map((w) => w.c),
+    [
+      [110, 150, 310, 150],
+      [-190, 250, 110, 350],
+    ],
+  );
   assert.notEqual(walls[0]._id, walls[1]._id);
   for (const wall of walls) {
     assert.equal(wall._id.length, 16);
@@ -38,39 +59,79 @@ test('converts wall subpaths independently, retaining level, height and source',
 });
 
 test('handles secret doors, operable windows and independent blocks without erasing closed restrictions', () => {
-  const {walls} = convert({portals: [
-    {id: 'secret', type: 'door', sub_type: 'secret', state: 'locked', path, blocks: ['light', 'sight', 'movement']},
-    {id: 'glass', type: 'window', state: 'open', path},
-    {id: 'gate', type: 'door', state: 'closed', path, blocks: ['sound']},
-    {id: 'empty', type: 'door', path, blocks: []}
-  ]});
-  assert.deepEqual(walls.map(w => [flags(w).sourceId, w.door, w.ds]), [
-    ['secret', 2, 2], ['glass', 1, 1], ['gate', 1, 0], ['empty', 1, 0]
-  ]);
+  const { walls } = convert({
+    portals: [
+      {
+        id: 'secret',
+        type: 'door',
+        sub_type: 'secret',
+        state: 'locked',
+        path,
+        blocks: ['light', 'sight', 'movement'],
+      },
+      { id: 'glass', type: 'window', state: 'open', path },
+      { id: 'gate', type: 'door', state: 'closed', path, blocks: ['sound'] },
+      { id: 'empty', type: 'door', path, blocks: [] },
+    ],
+  });
+  assert.deepEqual(
+    walls.map((w) => [flags(w).sourceId, w.door, w.ds]),
+    [
+      ['secret', 2, 2],
+      ['glass', 1, 1],
+      ['gate', 1, 0],
+      ['empty', 1, 0],
+    ],
+  );
   assert.deepEqual(walls.map(restrictions), [
-    [0, 20, 20, 20, 0], [0, 0, 20, 0, 0], [0, 0, 0, 0, 20], [0, 0, 0, 0, 0]
+    [0, 20, 20, 20, 0],
+    [0, 0, 20, 0, 0],
+    [0, 0, 0, 0, 20],
+    [0, 0, 0, 0, 0],
   ]);
 });
 
 test('maps each side independently, using one wall for matching restrictions', () => {
-  const {walls} = convert({walls: [
-    {id: 'ledge', path, directional_blocks: {left_to_right: ['movement'], right_to_left: []}},
-    {id: 'mixed', path, directional_blocks: {left_to_right: ['sight', 'movement'], right_to_left: ['movement', 'light']}},
-    {id: 'same', path, directional_blocks: {left_to_right: ['sight', 'light'], right_to_left: ['light', 'sight']}}
-  ]});
+  const { walls } = convert({
+    walls: [
+      { id: 'ledge', path, directional_blocks: { left_to_right: ['movement'], right_to_left: [] } },
+      {
+        id: 'mixed',
+        path,
+        directional_blocks: {
+          left_to_right: ['sight', 'movement'],
+          right_to_left: ['movement', 'light'],
+        },
+      },
+      {
+        id: 'same',
+        path,
+        directional_blocks: { left_to_right: ['sight', 'light'], right_to_left: ['light', 'sight'] },
+      },
+    ],
+  });
   assert.deepEqual(walls.map(restrictions), [
-    [1, 0, 20, 0, 0], [1, 0, 20, 20, 0], [2, 20, 20, 0, 0], [0, 20, 0, 20, 0]
+    [1, 0, 20, 0, 0],
+    [1, 0, 20, 20, 0],
+    [2, 20, 20, 0, 0],
+    [0, 20, 0, 20, 0],
   ]);
 });
 
 test('preserves disbelief for GM use; ethereal bypasses movement and sight only', () => {
-  const states = {ethereal: false, disbelieved_by: ['player-token-02']};
-  const {walls, warnings} = convert({walls: [
-    {id: 'illusion', type: 'illusory', path, states},
-    {id: 'ghost', type: 'standard', path, states: {ethereal: true}},
-    {id: 'phased', path, ethereal: true, directional_blocks: {left_to_right: ['movement']}}
-  ]});
-  assert.deepEqual(walls.map(restrictions), [[0, 20, 20, 20, 20], [0, 20, 0, 0, 20], [0, 0, 0, 0, 0]]);
+  const states = { ethereal: false, disbelieved_by: ['player-token-02'] };
+  const { walls, warnings } = convert({
+    walls: [
+      { id: 'illusion', type: 'illusory', path, states },
+      { id: 'ghost', type: 'standard', path, states: { ethereal: true } },
+      { id: 'phased', path, ethereal: true, directional_blocks: { left_to_right: ['movement'] } },
+    ],
+  });
+  assert.deepEqual(walls.map(restrictions), [
+    [0, 20, 20, 20, 20],
+    [0, 20, 0, 0, 20],
+    [0, 0, 0, 0, 0],
+  ]);
   assert.equal(flags(walls[0]).type, 'illusory');
   assert.deepEqual(flags(walls[0]).states, states);
   assert.equal(flags(walls[2]).states.ethereal, true);
@@ -78,14 +139,15 @@ test('preserves disbelief for GM use; ethereal bypasses movement and sight only'
 });
 
 test('adaptively subdivides cubic portals, retaining continuity and source on every segment', () => {
-  const cubic = (cp1, cp2) => ({type: 'bezier', cp1, cp2, to: p(4, 0)});
-  const doors = c => convert({portals: [{id: 'curve', type: 'door', path: [move(0, 0), c]}]}).walls;
+  const cubic = (cp1, cp2) => ({ type: 'bezier', cp1, cp2, to: p(4, 0) });
+  const doors = (c) =>
+    convert({ portals: [{ id: 'curve', type: 'door', path: [move(0, 0), c] }] }).walls;
   assert.equal(doors(cubic(p(1, 0), p(2, 0))).length, 1);
   const arch = doors(cubic(p(0, 4), p(4, 4)));
   assert.ok(arch.length > 4);
   assert.deepEqual(arch[0].c.slice(0, 2), [10, 50]);
   assert.deepEqual(arch.at(-1).c.slice(2), [410, 50]);
-  assert.ok(arch.some(w => w.c[2] === 210 && w.c[3] === 350));
+  assert.ok(arch.some((w) => w.c[2] === 210 && w.c[3] === 350));
   for (const [i, w] of arch.entries()) {
     if (i) assert.deepEqual(w.c.slice(0, 2), arch[i - 1].c.slice(2));
     assert.equal(flags(w).sourceId, 'curve');
@@ -97,48 +159,66 @@ test('adaptively subdivides cubic portals, retaining continuity and source on ev
 const triangle = [p(1, 1), p(4, 2), p(3, 3)];
 
 test('zones become scoped native polygon regions with explicit visibility and inert flavor tags', () => {
-  const {regions} = convert({zones: ['gm_only', 'layer_unlocked', 'always'].map(visibility => ({
-    id: visibility, path: [...triangle, triangle[0]], properties: {visibility}, traits: ['water', 'magic'],
-    behaviors: [{type: 'executeScript', system: {source: 'untrusted'}}]
-  }))});
-  assert.deepEqual(regions.map(r => r.visibility), [1, 4, 2]);
+  const { regions } = convert({
+    zones: ['gm_only', 'layer_unlocked', 'always'].map((visibility) => ({
+      id: visibility,
+      path: [...triangle, triangle[0]],
+      properties: { visibility },
+      traits: ['water', 'magic'],
+      behaviors: [{ type: 'executeScript', system: { source: 'untrusted' } }],
+    })),
+  });
+  assert.deepEqual(
+    regions.map((r) => r.visibility),
+    [1, 4, 2],
+  );
   for (const r of regions) {
     assert.deepEqual(r.levels, ['floor00000000001']);
     assert.equal(r._id.length, 16);
     assert.equal(r.shapes[0].type, 'polygon');
     assert.deepEqual(r.shapes[0].points, [110, 150, 410, 250, 310, 350]);
-    assert.deepEqual(r.elevation, {bottom: 20, top: 40});
+    assert.deepEqual(r.elevation, { bottom: 20, top: 40 });
     assert.deepEqual(flags(r).traits, ['water', 'magic']);
     assert.deepEqual(r.behaviors, []);
   }
 });
 
 test('selects one walking difficulty, suppresses weather and leaves the hazard pause opt-in', () => {
-  const {regions: [lava, snow]} = convert({zones: [
-    {id: 'lava', path: triangle, traits: ['difficult_terrain', 'fire', 'hazardous']},
-    {id: 'snow', path: triangle, traits: ['greater_difficult_terrain', 'difficult_terrain', 'suppress_weather']}
-  ]});
-  const walking = r => r.behaviors.filter(b => b.type === 'modifyMovementCost').map(b => b.system.difficulties.walk);
+  const {
+    regions: [lava, snow],
+  } = convert({
+    zones: [
+      { id: 'lava', path: triangle, traits: ['difficult_terrain', 'fire', 'hazardous'] },
+      {
+        id: 'snow',
+        path: triangle,
+        traits: ['greater_difficult_terrain', 'difficult_terrain', 'suppress_weather'],
+      },
+    ],
+  });
+  const walking = (r) =>
+    r.behaviors.filter((b) => b.type === 'modifyMovementCost').map((b) => b.system.difficulties.walk);
   assert.deepEqual(walking(lava), [2]);
   assert.deepEqual(walking(snow), [3]);
-  const pause = lava.behaviors.find(b => b.type === 'pauseGame');
+  const pause = lava.behaviors.find((b) => b.type === 'pauseGame');
   assert.equal(pause.disabled, true);
   assert.equal(pause.system.once, true);
-  assert.equal(snow.behaviors.find(b => b.type === 'suppressWeather').disabled, false);
-  for (const r of [lava, snow]) for (const b of r.behaviors) {
-    assert.equal(b._id.length, 16);
-    assert.equal(flags(b).sourceId, flags(r).sourceId);
-  }
+  assert.equal(snow.behaviors.find((b) => b.type === 'suppressWeather').disabled, false);
+  for (const r of [lava, snow])
+    for (const b of r.behaviors) {
+      assert.equal(b._id.length, 16);
+      assert.equal(flags(b).sourceId, flags(r).sourceId);
+    }
 });
 
 test('snaps shared corners at grid radius 0.05 before the pixel transform, including transitive links', () => {
   const geometry = {
-    walls: [{id: 'w', path: [move(-1, 1), line(1, 1), line(1.01, 1)]}],
-    portals: [{id: 'p', path: [move(1.09, 1), line(2, 1)]}],
-    zones: [{id: 'z', path: [p(1.05, 1), p(2.04, 1.04), p(2, 4)]}]
+    walls: [{ id: 'w', path: [move(-1, 1), line(1, 1), line(1.01, 1)] }],
+    portals: [{ id: 'p', path: [move(1.09, 1), line(2, 1)] }],
+    zones: [{ id: 'z', path: [p(1.05, 1), p(2.04, 1.04), p(2, 4)] }],
   };
   const original = structuredClone(geometry);
-  const {walls, regions} = convert(geometry);
+  const { walls, regions } = convert(geometry);
   assert.equal(walls.length, 2, 'collapsed segment is discarded');
   assert.deepEqual(walls[1].c, [110, 150, 210, 150]);
   assert.deepEqual(regions[0].shapes[0].points, [110, 150, 214, 154, 210, 450]);
@@ -146,9 +226,17 @@ test('snaps shared corners at grid radius 0.05 before the pixel transform, inclu
 });
 
 test('places the overhead image at its transformed bounds and shelters the exact roof footprint', () => {
-  const roof = {id: 'spire', type: 'roof', height: {bottom: 12, top: 35},
-    polygon: triangle, image: {uri: 'assets/roof.webp'}};
-  const {tiles: [tile], regions: [region]} = convert({overhead: [roof]});
+  const roof = {
+    id: 'spire',
+    type: 'roof',
+    height: { bottom: 12, top: 35 },
+    polygon: triangle,
+    image: { uri: 'assets/roof.webp' },
+  };
+  const {
+    tiles: [tile],
+    regions: [region],
+  } = convert({ overhead: [roof] });
   assert.ok(tile && region);
   for (const doc of [tile, region]) {
     assert.equal(flags(doc).sourceId, 'spire');
@@ -162,30 +250,65 @@ test('places the overhead image at its transformed bounds and shelters the exact
   assert.ok(tile.occlusion.modes.includes(4));
   assert.equal(tile.restrictions.weather, true);
   assert.deepEqual(region.shapes[0].points, [110, 150, 410, 250, 310, 350]);
-  assert.deepEqual(region.elevation, {bottom: 20, top: 32});
+  assert.deepEqual(region.elevation, { bottom: 20, top: 32 });
   assert.equal(region.behaviors[0].type, 'suppressWeather');
 });
 
 test('warns and skips malformed or collapsed geometry without bridging broken paths', () => {
-  const {walls, regions, tiles, warnings} = convert({
-    walls: [null, {id: 'broken', path: [...path, {type: 'bezier', to: p(5, 8)}, line(6, 3),
-      {type: 'other', x: 2, y: 5}, line(7, 5), move(3, 6), line(4, 6)]}],
-    zones: [{id: 'bad', path: [p(1, 2), null, p(3, 4)]}, {id: 'flat', path: [p(1, 1), p(2, 2), p(3, 3)]}],
-    overhead: [{id: 'tiny', polygon: [p(2, 2)]}, {id: 'shelter', type: 'roof', polygon: triangle}]
+  const { walls, regions, tiles, warnings } = convert({
+    walls: [
+      null,
+      {
+        id: 'broken',
+        path: [
+          ...path,
+          { type: 'bezier', to: p(5, 8) },
+          line(6, 3),
+          { type: 'other', x: 2, y: 5 },
+          line(7, 5),
+          move(3, 6),
+          line(4, 6),
+        ],
+      },
+    ],
+    zones: [
+      { id: 'bad', path: [p(1, 2), null, p(3, 4)] },
+      { id: 'flat', path: [p(1, 1), p(2, 2), p(3, 3)] },
+    ],
+    overhead: [
+      { id: 'tiny', polygon: [p(2, 2)] },
+      { id: 'shelter', type: 'roof', polygon: triangle },
+    ],
   });
-  assert.deepEqual(walls.map(w => w.c), [[110, 150, 310, 150], [310, 650, 410, 650]]);
-  assert.deepEqual(regions.map(r => flags(r).sourceId), ['shelter']);
+  assert.deepEqual(
+    walls.map((w) => w.c),
+    [
+      [110, 150, 310, 150],
+      [310, 650, 410, 650],
+    ],
+  );
+  assert.deepEqual(
+    regions.map((r) => flags(r).sourceId),
+    ['shelter'],
+  );
   assert.deepEqual(tiles, []);
   for (const label of ['broken', 'bad', 'flat', 'tiny', 'shelter']) {
-    assert.ok(warnings.some(w => w.includes(label)), label);
+    assert.ok(
+      warnings.some((w) => w.includes(label)),
+      label,
+    );
   }
 });
 
 test('rounds once in pixel space for v14 integer fields and handles missing uploads', () => {
-  const {walls, regions, tiles, warnings} = convert({walls: [{id: 'w', path}],
-    zones: [{id: 'z', path: triangle}],
-    overhead: [{id: 'roof', polygon: triangle, image: {uri: 'missing.webp'}}]
-  }, {point: ({x, y}) => [x * 7.4, y * 8.5], asset: () => undefined});
+  const { walls, regions, tiles, warnings } = convert(
+    {
+      walls: [{ id: 'w', path }],
+      zones: [{ id: 'z', path: triangle }],
+      overhead: [{ id: 'roof', polygon: triangle, image: { uri: 'missing.webp' } }],
+    },
+    { point: ({ x, y }) => [x * 7.4, y * 8.5], asset: () => undefined },
+  );
   assert.deepEqual(walls[0].c, [7, 9, 22, 9]);
   assert.deepEqual(regions[0].shapes[0].points, [7, 9, 30, 17, 22, 26]);
   assert.deepEqual(tiles, []);
