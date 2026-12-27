@@ -1,5 +1,6 @@
 // Local, read-only ZIP32 import. No Foundry globals, network access or archive code execution.
 import { checkLayer, schemaWarnings, SNAPSHOTS } from './schema-check.mjs';
+import { auditMapLayer, hashLedger, verifyHash } from './reference/uvtt2-reference.mjs';
 
 const MiB = 1024 * 1024;
 const limits = {
@@ -355,25 +356,20 @@ async function readReceipt(bytes, member) {
     .trimEnd()
     .split(/\r?\n/);
   check(lines.length <= limits.entries, 'Too many manifest.hash records');
-  const hashes = new Map();
-  for (const line of lines) {
-    const match = /^([a-f0-9]{64})  (.+)$/i.exec(line);
-    const [path, hash] = match ? [match[2], match[1]] : line.split(':', 2);
-    check(
-      (match || line === `${path}:${hash}`) && path && /^[a-f0-9]{64}$/i.test(hash) && !hashes.has(path),
-      'Invalid or duplicate manifest.hash record',
-    );
-    hashes.set(path, hash.toLowerCase());
+  try {
+    return hashLedger(lines.join('\n'));
+  } catch (error) {
+    check(false, error.message);
   }
-  return hashes;
 }
 
-async function verifyHash(hashes, path, raw) {
-  check(hashes.has(path), 'Unlisted file in manifest.hash');
-  const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', raw));
-  const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  check(hashes.get(path) === hex, 'manifest.hash checksum mismatch');
-  hashes.delete(path);
+async function checkMember(hashes, name, raw) {
+  try {
+    await verifyHash(hashes, name, raw);
+  } catch (error) {
+    check(false, error.message);
+  }
+  hashes.delete(name);
 }
 
 /** Read a local UVTT v2 File. Return unmodified data and inert media Blobs, never URLs. */
@@ -401,7 +397,7 @@ export async function readArchive(file) {
     }
     const raw = await unpack(bytes, member);
     if (member.directory) continue;
-    if (hashes) await verifyHash(hashes, member.name, raw);
+    if (hashes) await checkMember(hashes, member.name, raw);
     if (/\.enc$/i.test(member.name)) locked.add(member.name);
     else if (member.name.endsWith('.json')) documents.set(member.name, raw);
     else assets.set(member.name, new Blob([raw], { type: mediaType(member.name, raw) }));
@@ -427,6 +423,11 @@ export async function readArchive(file) {
     if ('audio' in entities) {
       check(object(entities.audio), 'Invalid entities audio');
       validateLists(entities.audio, ['zones']);
+    }
+    try {
+      auditMapLayer(geo, entities);
+    } catch (error) {
+      check(false, error.message);
     }
     const geometrySchema = checkLayer('geometry', geo);
     const entitiesSchema = checkLayer('entities', entities);

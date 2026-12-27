@@ -1,4 +1,5 @@
 import { MOD } from './identity.mjs';
+import { flattenBezier, simplifyCollinearPath } from './reference/uvtt2-reference.mjs';
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const validPoint = (p) => Number.isFinite(p?.x) && Number.isFinite(p?.y);
@@ -86,33 +87,20 @@ function snapVertices(geometry) {
   return (p) => root(nodes.get(key(p))).point;
 }
 
-const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-
-// Distance to the finite chord catches collinear overshoots and loops too.
-function chordDistance(p, a, b) {
-  const x = b.x - a.x,
-    y = b.y - a.y;
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / (x * x + y * y || 1)));
-  return Math.hypot(p.x - a.x - t * x, p.y - a.y - t * y);
-}
-
-// De Casteljau subdivision, in grid units. Bound expansion for hostile inputs.
-function* cubic(a, b, c, d, depth = 0) {
-  if (depth >= 10 || (chordDistance(b, a, d) <= 0.02 && chordDistance(c, a, d) <= 0.02)) {
-    yield d;
-    return;
-  }
-  const ab = midpoint(a, b),
-    bc = midpoint(b, c),
-    cd = midpoint(c, d);
-  const abc = midpoint(ab, bc),
-    bcd = midpoint(bc, cd),
-    split = midpoint(abc, bcd);
-  yield* cubic(a, ab, abc, split, depth + 1);
-  yield* cubic(split, bcd, cd, d, depth + 1);
-}
-
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+
+// Reference flattening (fixed 10 subdivisions) followed by reference collinear
+// simplification, so a straight cubic door stays one wall. The simplification's area
+// test cannot tell a straight run from a curve that doubles back on itself, so keep
+// the flattened points whenever the walk is longer than the straight chord.
+function bezierPoints(start, cp1, cp2, end) {
+  const points = flattenBezier(start, cp1, cp2, end);
+  let walk = 0;
+  for (let i = 1; i < points.length; i++)
+    walk += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  const chord = Math.hypot(end.x - start.x, end.y - start.y);
+  return walk > chord + 1e-9 ? points : simplifyCollinearPath(points);
+}
 
 function* segments(source, snap, pixel, ctx) {
   let start;
@@ -125,7 +113,8 @@ function* segments(source, snap, pixel, ctx) {
     }
     const end = snap(target);
     if (start && command.type !== 'move') {
-      const points = command.type === 'bezier' ? cubic(start, command.cp1, command.cp2, end) : [end];
+      const points =
+        command.type === 'bezier' ? bezierPoints(start, command.cp1, command.cp2, end).slice(1) : [end];
       let a = pixel(start);
       for (const point of points) {
         const b = pixel(point);
