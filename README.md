@@ -4,6 +4,8 @@ Import [UVTT v2](https://universalvtt.org/) archives into **Foundry VTT v14** as
 
 This beta targets the [RC2 specification](https://universalvtt.org/UNIVERSAL_VTT_V2_SPEC.html). Use a test world first.
 
+What Foundry VTT v14 can do with each UVTT v2 feature, what this module imports, and the remaining gaps: [Feature coverage](docs/features.md).
+
 ## Install
 
 1. Open **Setup → Add-on Modules → Install Module**.
