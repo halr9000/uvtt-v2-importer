@@ -187,8 +187,9 @@ function mapRect(c) {
   return { type: 'polygon', points: [0, 0, c.width, 0, c.width, c.height, 0, c.height], hole: false };
 }
 
-// Foundry AmbientSound.radius is scene pixels, and its easing is a cosine falloff
-// from the centre to the full radius, so the fade radius is added to the boundary.
+// Foundry AmbientSound.radius is in grid distance units and Foundry scales it to
+// scene pixels by grid.size / grid.distance. Its easing is a cosine falloff from
+// the centre to the full radius, so the fade radius is added to the boundary.
 function soundZone(c, z) {
   const path = c.asset(z.audio_uri);
   if (!path) {
@@ -216,7 +217,7 @@ function soundZone(c, z) {
   }
   const [x, y] = c.point(center);
   const fade = Math.max(0, num(z.fade_radius, 0));
-  const radius = Math.max(1, Math.round((boundary + fade) * c.grid.size));
+  const radius = (boundary + fade) * c.grid.distance;
   const visibility = visibilityOf(z);
   if (visibility === 'gm_only')
     c.warn(`${z.id}: Foundry has no GM-only sound; the sound is hidden from every user.`);

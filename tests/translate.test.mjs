@@ -312,7 +312,7 @@ test('applies visibility to lights, sounds and event regions', () => {
   assert.match(warnings.join(' '), /Foundry has no GM-only light/);
 });
 
-test('scales sound radii in pixels and imports global audio as a simultaneous playlist', () => {
+test('converts sound radii to grid distance units and imports global audio as a simultaneous playlist', () => {
   const { scenes, playlists, warnings } = build(
     [
       {
@@ -351,8 +351,8 @@ test('scales sound radii in pixels and imports global audio as a simultaneous pl
   assert.deepEqual(
     s.sounds.map((x) => [x.radius, x.easing]),
     [
-      [(1.5 + 5) * 64, true],
-      [3 * 64, false],
+      [(1.5 + 5) * 5, true],
+      [3 * 5, false],
     ],
   );
   assert.equal(playlists.length, 1);
