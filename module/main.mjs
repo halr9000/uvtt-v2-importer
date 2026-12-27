@@ -8,6 +8,7 @@ const gm = () => {
   if (!game.user?.isGM) throw Error('Only a GM can import UVTT archives.');
 };
 const SceneDoc = () => CONFIG.Scene.documentClass;
+const PlaylistDoc = () => CONFIG.Playlist.documentClass;
 const check = (ok, msg) => {
   if (!ok) throw Error(msg);
 };
@@ -71,8 +72,9 @@ async function install(plan, progress = () => {}) {
   gm();
   check(!busy, 'An import is already running.');
   busy = true;
-  const { scenes, batch, uploads, dir, warnings } = plan;
-  let created = [];
+  const { scenes, playlists = [], batch, uploads, dir, warnings } = plan;
+  let created = [],
+    playlistIds = [];
   try {
     check(!game.scenes.some((s) => s.flags[MOD]?.batch === batch), 'This batch was already imported.');
     const picker = foundry.applications.apps.FilePicker.implementation;
@@ -83,6 +85,21 @@ async function install(plan, progress = () => {}) {
       check(result?.path === `${dir}/${file.name}`, `Could not upload ${file.name}`);
     }
     progress('Creating scenes and travel links…');
+    const P = PlaylistDoc();
+    if (playlists.length) {
+      const made = await P.createDocuments(playlists, {
+        keepId: true,
+        keepEmbeddedIds: true,
+        renderSheet: false,
+      });
+      check(made.length === playlists.length, 'Not all audio playlists were created.');
+      for (const pl of made) {
+        const input = playlists.find((x) => x._id === pl.id);
+        check(input, 'Playlist ID changed');
+        check(pl.sounds.size === input.sounds.length, `Could not save ${pl.name}`);
+        playlistIds.push(pl.id);
+      }
+    }
     const C = SceneDoc();
     created = await C.createDocuments(scenes, {
       keepId: true,
@@ -121,6 +138,9 @@ async function install(plan, progress = () => {}) {
       (s) => s.flags[MOD]?.batch === batch && scenes.some((x) => x._id === s.id),
     );
     if (ours.length && !plan.committed) await SceneDoc().deleteDocuments(ours.map((s) => s.id));
+    const madePlaylists = game.playlists.filter((p) => playlistIds.includes(p.id));
+    if (madePlaylists.length && !plan.committed)
+      await PlaylistDoc().deleteDocuments(madePlaylists.map((p) => p.id));
     const reason = e.message.replace(/[.!?]+$/, '');
     throw Error(`${reason}. Some uploaded files may remain in ${dir}.`);
   } finally {
@@ -250,9 +270,12 @@ async function sync(s) {
   if (!game.users.activeGM?.isSelf) return;
   for (const r of s.regions)
     for (const b of r.behaviors) {
-      const gate = importFlags(b)?.gate;
-      if (!gate || b.type !== 'teleportToken') continue;
-      const disabled = gateClosed(gate, s.walls);
+      const meta = importFlags(b);
+      if (!meta?.gate) continue;
+      const closed = gateClosed(meta.gate, s.walls);
+      // A statically disabled route stays disabled; a lock message shows only
+      // while the door is in a state the route does not accept.
+      const disabled = meta.lockMessage ? !closed : meta.staticDisabled === true || closed;
       if (b.disabled !== disabled) await b.update({ disabled });
     }
 }

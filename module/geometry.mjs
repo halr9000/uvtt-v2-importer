@@ -4,6 +4,24 @@ import { flattenBezier, simplifyCollinearPath } from './reference/uvtt2-referenc
 const list = (value) => (Array.isArray(value) ? value : []);
 const validPoint = (p) => Number.isFinite(p?.x) && Number.isFinite(p?.y);
 
+// Universal visibility flags (visible | gm_only | hidden) are read from the top
+// level for entities and portals/lights, and from `properties` for zones.
+const VISIBILITIES = ['visible', 'gm_only', 'hidden', 'always', 'layer_unlocked'];
+export function visibilityOf(source) {
+  const value = source?.visibility ?? source?.properties?.visibility;
+  return VISIBILITIES.includes(value) ? value : 'visible';
+}
+// Foundry CONST.REGION_VISIBILITY: LAYER 0, GAMEMASTER 1, ALWAYS 2, OBSERVER 3, LAYER_UNLOCKED 4.
+export function regionVisibility(source) {
+  const value = visibilityOf(source);
+  if (value === 'gm_only') return 1;
+  if (value === 'always') return 2;
+  if (value === 'hidden') return 0;
+  return 4;
+}
+// A hidden Region is inactive: its behaviors never fire for anyone.
+export const regionHidden = (source) => visibilityOf(source) === 'hidden';
+
 function endpoint(command) {
   if (command?.type === 'bezier') {
     if (validPoint(command.cp1) && validPoint(command.cp2) && validPoint(command.to)) return command.to;
@@ -25,30 +43,87 @@ function documentData(ctx, source, extra = {}) {
   const data = { sourceId: source.id, ...extra };
   if (typeof source.type === 'string') data.type = source.type;
   if (typeof source.sub_type === 'string') data.sub_type = source.sub_type;
+  if (typeof source.state === 'string') data.state = source.state;
+  if (typeof source.sync_id === 'string') data.syncId = source.sync_id;
+  const visibility = visibilityOf(source);
+  if (visibility !== 'visible') data.visibility = visibility;
   if (source.height) data.height = { bottom: source.height.bottom, top: source.height.top };
   return { _id: ctx.id(), levels: [ctx.level], flags: { [MOD]: data } };
 }
 
-function wallProperties(source, portal, ethereal) {
-  const defaults = source.type === 'window' ? ['movement'] : ['light', 'movement', 'sight', 'sound'];
-  const sides = source.directional_blocks;
-  const door = !portal ? 0 : source.sub_type === 'secret' ? 2 : 1;
-  const ds = !door ? 0 : source.state === 'locked' ? 2 : source.state === 'open' ? 1 : 0;
-  const restrict = (blocks) => ({
-    light: blocks.includes('light') ? 20 : 0,
-    move: !ethereal && blocks.includes('movement') ? 20 : 0,
-    sight: !ethereal && blocks.includes('sight') ? 20 : 0,
-    sound: blocks.includes('sound') ? 20 : 0,
+const SENSES = ['light', 'move', 'sight', 'sound'];
+const NORMAL = 20;
+const LIMITED = 10;
+// Foundry v14 wall presets (canvas.walls): solid, terrain, invisible, ethereal.
+const WALL_PRESETS = {
+  solid: { light: NORMAL, move: NORMAL, sight: NORMAL, sound: NORMAL },
+  terrain: { light: LIMITED, move: NORMAL, sight: LIMITED, sound: LIMITED },
+  invisible: { light: 0, move: NORMAL, sight: 0, sound: 0 },
+  ethereal: { light: NORMAL, move: 0, sight: 0, sound: NORMAL },
+};
+const PORTAL_DEFAULTS = {
+  window: ['movement'],
+  door: ['light', 'movement', 'sight', 'sound'],
+  secret: ['light', 'movement', 'sight', 'sound'],
+};
+
+// Walls and portals without explicit `blocks` take the Foundry preset of their type.
+function wallPreset(source, portal) {
+  if (portal) return PORTAL_DEFAULTS[source.type] ?? PORTAL_DEFAULTS.door;
+  if (source.type === 'terrain' || source.type === 'invisible') return WALL_PRESETS[source.type];
+  return WALL_PRESETS.solid;
+}
+
+function wallProperties(source, portal, ethereal, visibility, ctx) {
+  const blocks = source.blocks === undefined ? null : list(source.blocks);
+  const restrict = (names) => ({
+    light: names.includes('light') ? NORMAL : 0,
+    move: !ethereal && names.includes('movement') ? NORMAL : 0,
+    sight: !ethereal && names.includes('sight') ? NORMAL : 0,
+    sound: names.includes('sound') ? NORMAL : 0,
   });
-  if (!sides) return [{ door, ds, dir: 0, ...restrict(list(source.blocks ?? defaults)) }];
-  const left = restrict(list(sides.left_to_right));
-  const right = restrict(list(sides.right_to_left));
-  if (Object.keys(left).every((k) => left[k] === right[k])) return [{ door, ds, dir: 0, ...left }];
-  // Foundry has one direction per Wall, not per sense.
-  const result = [];
-  if (Object.values(left).some(Boolean)) result.push({ door, ds, dir: 1, ...left });
-  if (Object.values(right).some(Boolean)) result.push({ door, ds, dir: 2, ...right });
-  return result;
+  const preset = wallPreset(source, portal);
+  const senses = blocks ? restrict(blocks) : Array.isArray(preset) ? restrict(preset) : { ...preset };
+  // Ethereal walls bypass movement and sight but keep blocking light and sound.
+  if (!blocks && ethereal) {
+    senses.move = 0;
+    senses.sight = 0;
+  }
+  const secret = source.sub_type === 'secret' || source.type === 'secret';
+  const door = !portal ? 0 : secret ? 2 : 1;
+  // Foundry core has open, closed and locked only. A broken door is imported open:
+  // it no longer blocks passage or sight, and cannot be treated as a barrier.
+  const broken = source.state === 'broken';
+  const ds = !door ? 0 : broken || source.state === 'open' ? 1 : source.state === 'locked' ? 2 : 0;
+  if (broken) ctx.warn(`${source.id}: Broken door imported as an open door.`);
+  const extra = {};
+  if (portal && (source.sub_type === 'sliding' || source.type === 'sliding')) extra.animation = { type: 'slide' };
+  if (
+    portal &&
+    source.visuals &&
+    ['uri_open', 'uri_closed', 'uri_broken'].some((k) => typeof source.visuals?.[k] === 'string')
+  )
+    ctx.warn(`${source.id}: Door state artwork is not applied; Foundry animates one opening texture.`);
+  if (visibility === 'hidden') for (const sense of SENSES) senses[sense] = 0;
+  if (source.directional_blocks) {
+    const sides = source.directional_blocks;
+    const left = restrict(list(sides.left_to_right));
+    const right = restrict(list(sides.right_to_left));
+    if (visibility === 'hidden')
+      for (const sense of SENSES) {
+        left[sense] = 0;
+        right[sense] = 0;
+      }
+    if (SENSES.every((sense) => left[sense] === right[sense]))
+      return [{ door, ds, dir: 0, ...left, ...extra }];
+    // Foundry has one direction per Wall, not per sense.
+    const result = [];
+    if (SENSES.some((sense) => left[sense])) result.push({ door, ds, dir: 1, ...left, ...extra });
+    if (SENSES.some((sense) => right[sense])) result.push({ door, ds, dir: 2, ...right, ...extra });
+    if (!result.length) result.push({ door, ds, dir: 0, ...left, ...extra });
+    return result;
+  }
+  return [{ door, ds, dir: 0, ...senses, ...extra }];
 }
 
 // Union endpoints across all vector types before projecting to pixels. A zone
@@ -166,15 +241,16 @@ function behavior(ctx, source, type, name, system = {}, disabled = false) {
 }
 
 function regionData(ctx, source, points, traits) {
-  const visibility = source.properties?.visibility;
-  return {
+  const region = {
     ...documentData(ctx, source, { traits }),
     name: source.name || source.id,
     shapes: [{ type: 'polygon', points: points.flat(), hole: false }],
     elevation: { bottom: ctx.base, top: ctx.top },
-    visibility: visibility === 'gm_only' ? 1 : visibility === 'always' ? 2 : 4,
+    visibility: regionVisibility(source),
     behaviors: [],
   };
+  if (regionHidden(source)) region.hidden = true;
+  return region;
 }
 
 function overheadTile(ctx, source, points, elevation, src) {
@@ -188,8 +264,8 @@ function overheadTile(ctx, source, points, elevation, src) {
     right = Math.max(right, px);
     bottom = Math.max(bottom, py);
   }
-  // v14 positions tiles at their texture anchor (center by default).
-  return {
+  const visibility = visibilityOf(source);
+  const tile = {
     ...documentData(ctx, source),
     name: source.name || source.id,
     x,
@@ -201,6 +277,23 @@ function overheadTile(ctx, source, points, elevation, src) {
     occlusion: { modes: [4], alpha: 0.2 },
     restrictions: { light: source.type === 'roof', weather: true },
   };
+  // Foundry tiles have one hidden flag: no per-role visibility exists.
+  if (visibility === 'gm_only' || visibility === 'hidden') tile.hidden = true;
+  return tile;
+}
+
+// Foundry tiles are rectangles. Warn when the roof polygon is not its own bounding box.
+function fillsBoundingBox(points) {
+  if (points.length !== 4) return false;
+  const xs = points.map((p) => p[0]).sort((a, b) => a - b);
+  const ys = points.map((p) => p[1]).sort((a, b) => a - b);
+  const corners = [
+    [xs[0], ys[0]],
+    [xs[3], ys[0]],
+    [xs[3], ys[3]],
+    [xs[0], ys[3]],
+  ];
+  return corners.every(([x, y]) => points.some(([px, py]) => px === x && py === y));
 }
 
 /** Convert one map's geometry in grid coordinates into Foundry v14 embedded data. */
@@ -224,7 +317,12 @@ export function convertGeometry(geometry, ctx) {
       };
       if (states.disbelieved_by.length)
         ctx.warn(`${source.id}: Foundry stores per-player wall disbelief but does not enforce it.`);
-      const properties = wallProperties(source, kind === 'portals', states.ethereal);
+      const visibility = visibilityOf(source);
+      if (kind === 'walls' && visibility === 'gm_only')
+        ctx.warn(`${source.id}: Foundry has no GM-only wall; the wall is still a barrier.`);
+      if (visibility === 'hidden')
+        ctx.warn(`${source.id}: Hidden ${kind === 'portals' ? 'portal' : 'wall'} imported without blocking.`);
+      const properties = wallProperties(source, kind === 'portals', states.ethereal, visibility, ctx);
       for (const c of segments(source, snap, pixel, ctx)) {
         if (walls.length >= 25000) throw Error('Too many wall segments on one floor');
         for (const props of properties)
@@ -250,11 +348,23 @@ export function convertGeometry(geometry, ctx) {
       );
     }
     if (traits.includes('hazardous')) {
-      region.behaviors.push(behavior(ctx, zone, 'pauseGame', 'Hazard', { once: true }, true));
+      // Foundry has no hazard penalty or damage: pause once so the table resolves it.
+      region.behaviors.push(behavior(ctx, zone, 'pauseGame', 'Hazard', { once: true }));
+      ctx.warn(`${zone.id}: Hazardous zone pauses once; its penalty and damage are game-system specific.`);
+    }
+    if (traits.includes('obscured')) {
+      // Foundry regions restrict senses only across their boundary.
+      region.restriction = { enabled: true, type: 'sight', priority: 0 };
+      ctx.warn(`${zone.id}: Obscured zone blocks sight across its edge; tokens inside are not concealed.`);
+    }
+    if (traits.includes('narrative_boundary')) {
+      region.flags[MOD].narrativeBoundary = true;
+      ctx.warn(`${zone.id}: Narrative boundary kept as a region marker; Foundry has no narrative zones.`);
     }
     if (traits.includes('suppress_weather') || zone.properties?.suppress_weather === true) {
       region.behaviors.push(behavior(ctx, zone, 'suppressWeather', 'Shelter'));
     }
+    if (typeof zone.sync_id === 'string') ctx.sync?.(zone.sync_id, zone.id);
     regions.push(region);
   }
   for (const source of list(geometry.overhead)) {
@@ -268,12 +378,15 @@ export function convertGeometry(geometry, ctx) {
     region.elevation.top = elevation;
     region.behaviors.push(behavior(ctx, source, 'suppressWeather', 'Shelter'));
     regions.push(region);
+    if (typeof source.sync_id === 'string') ctx.sync?.(source.sync_id, source.id);
     const uri = source.image?.uri;
     const src = typeof uri === 'string' && uri && ctx.asset(uri);
     if (!src) {
       ctx.warn(`${source.id}: Imported the shelter region without its overhead image.`);
       continue;
     }
+    if (!fillsBoundingBox(points))
+      ctx.warn(`${source.id}: Roof image covers its bounding rectangle; the weather shelter follows the polygon.`);
     tiles.push(overheadTile(ctx, source, points, elevation, src));
   }
   return { walls, regions, tiles };

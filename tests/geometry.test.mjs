@@ -204,9 +204,10 @@ test('zones become scoped native polygon regions with explicit visibility and in
   }
 });
 
-test('selects one walking difficulty, suppresses weather and leaves the hazard pause opt-in', () => {
+test('selects one walking difficulty, suppresses weather and pauses once on a hazardous zone', () => {
   const {
     regions: [lava, snow],
+    warnings,
   } = convert({
     zones: [
       { id: 'lava', path: triangle, traits: ['difficult_terrain', 'fire', 'hazardous'] },
@@ -222,7 +223,7 @@ test('selects one walking difficulty, suppresses weather and leaves the hazard p
   assert.deepEqual(walking(lava), [2]);
   assert.deepEqual(walking(snow), [3]);
   const pause = lava.behaviors.find((b) => b.type === 'pauseGame');
-  assert.equal(pause.disabled, true);
+  assert.equal(pause.disabled, false);
   assert.equal(pause.system.once, true);
   assert.equal(snow.behaviors.find((b) => b.type === 'suppressWeather').disabled, false);
   for (const r of [lava, snow])
@@ -230,6 +231,98 @@ test('selects one walking difficulty, suppresses weather and leaves the hazard p
       assert.equal(b._id.length, 16);
       assert.equal(flags(b).sourceId, flags(r).sourceId);
     }
+  assert.match(warnings.join(' '), /Hazardous zone pauses once/);
+});
+
+test('maps wall types to Foundry presets when blocks are absent', () => {
+  const { walls, warnings } = convert({
+    walls: [
+      { id: 'plain', type: 'standard', path },
+      { id: 'terrain', type: 'terrain', path },
+      { id: 'invisible', type: 'invisible', path },
+      { id: 'illusory', type: 'illusory', path },
+      { id: 'ghost', type: 'standard', states: { ethereal: true }, path },
+      { id: 'hidden', type: 'standard', visibility: 'hidden', path },
+      { id: 'gm', type: 'standard', visibility: 'gm_only', path },
+    ],
+  });
+  // [dir, light, move, sight, sound]
+  assert.deepEqual(walls.map(restrictions), [
+    [0, 20, 20, 20, 20],
+    [0, 10, 20, 10, 10],
+    [0, 0, 20, 0, 0],
+    [0, 20, 20, 20, 20],
+    [0, 20, 0, 0, 20],
+    [0, 0, 0, 0, 0],
+    [0, 20, 20, 20, 20],
+  ]);
+  assert.equal(flags(walls[1]).type, 'terrain');
+  assert.equal(flags(walls[4]).states.ethereal, true);
+  assert.equal(flags(walls[5]).visibility, 'hidden');
+  assert.match(warnings.join(' '), /hidden: Hidden wall imported without blocking/);
+  assert.match(warnings.join(' '), /gm: Foundry has no GM-only wall/);
+});
+
+test('keeps a type: secret portal secret and imports a broken door open', () => {
+  const { walls, warnings } = convert({
+    portals: [
+      { id: 'typed', type: 'secret', state: 'closed', path },
+      { id: 'broken', type: 'door', state: 'broken', path },
+      { id: 'slide', type: 'door', sub_type: 'sliding', state: 'closed', path },
+      {
+        id: 'art',
+        type: 'door',
+        state: 'closed',
+        path,
+        visuals: { uri_open: 'open.webp', uri_closed: 'closed.webp' },
+      },
+    ],
+  });
+  assert.deepEqual(
+    walls.map((w) => [flags(w).sourceId, w.door, w.ds]),
+    [
+      ['typed', 2, 0],
+      ['broken', 1, 1],
+      ['slide', 1, 0],
+      ['art', 1, 0],
+    ],
+  );
+  assert.deepEqual(walls[2].animation, { type: 'slide' });
+  assert.equal(flags(walls[1]).state, 'broken');
+  assert.match(warnings.join(' '), /broken: Broken door imported as an open door/);
+  assert.match(warnings.join(' '), /art: Door state artwork is not applied/);
+});
+
+test('carries region visibility, obscuring and narrative boundaries', () => {
+  const { regions, warnings } = convert({
+    zones: [
+      { id: 'hidden', path: triangle, visibility: 'hidden', traits: ['obscured'] },
+      { id: 'gm', path: triangle, properties: { visibility: 'gm_only' }, traits: ['narrative_boundary'] },
+    ],
+  });
+  assert.deepEqual(regions.map((r) => r.visibility), [0, 1]);
+  assert.equal(regions[0].hidden, true);
+  assert.deepEqual(regions[0].restriction, { enabled: true, type: 'sight', priority: 0 });
+  assert.equal(regions[1].hidden, undefined);
+  assert.equal(flags(regions[1]).narrativeBoundary, true);
+  assert.match(warnings.join(' '), /hidden: Obscured zone blocks sight across its edge/);
+  assert.match(warnings.join(' '), /gm: Narrative boundary kept as a region marker/);
+});
+
+test('hides a roof tile whose polygon is not its bounding box and warns', () => {
+  const { tiles, warnings } = convert({
+    overhead: [
+      {
+        id: 'spire',
+        type: 'roof',
+        polygon: [p(1, 1), p(4, 1), p(4, 4), p(1, 3)],
+        image: { uri: 'roof.webp' },
+        visibility: 'gm_only',
+      },
+    ],
+  });
+  assert.equal(tiles[0].hidden, true);
+  assert.match(warnings.join(' '), /spire: Roof image covers its bounding rectangle/);
 });
 
 test('snaps shared corners at grid radius 0.05 before the pixel transform, including transitive links', () => {

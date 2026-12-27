@@ -33,9 +33,10 @@ const VERSIONS = [
   { key: 'rc2', snapshot: 'master', label: '2.0.0-rc2', other: 'v2.0.0' },
 ];
 
+// rc2 declares muffling_factor on its acoustic zone, which Foundry cannot honour.
 const EXPECT = {
-  'v2.0.0': { scenes: 2, levels: [2, 1], walls: [18, 2], doors: [2, 1], secretDoors: [1, 0], lights: [2, 0], regions: [6, 1], sounds: [1, 0] },
-  rc2: { scenes: 2, levels: [2, 1], walls: [18, 2], doors: [2, 1], secretDoors: [1, 0], lights: [2, 0], regions: [7, 1], sounds: [1, 0] },
+  'v2.0.0': { scenes: 2, levels: [2, 1], walls: [18, 2], doors: [2, 1], secretDoors: [1, 0], lights: [2, 0], regions: [6, 1], sounds: [1, 0], warnings: 3 },
+  rc2: { scenes: 2, levels: [2, 1], walls: [18, 2], doors: [2, 1], secretDoors: [1, 0], lights: [2, 0], regions: [7, 1], sounds: [1, 0], warnings: 4 },
 };
 
 const rows = [];
@@ -352,9 +353,10 @@ async function importGate(version) {
     routes.every((route) => !route.disabled && /^Scene\.[a-z0-9]+\.Region\.[a-z0-9]+$/.test(route.system.destinations[0]));
   const warningsOk =
     packs.every((pack) => pack.warnings.length === 1 && /accepted by .* only/.test(pack.warnings[0])) &&
-    result.warnings.length === 3;
+    result.warnings.length === expected.warnings;
   const diffs = [];
   for (const [key, value] of Object.entries(expected)) {
+    if (key === 'warnings') continue;
     if (JSON.stringify(value) !== JSON.stringify(actual[key])) diffs.push(`${key} ${JSON.stringify(actual[key])} != ${JSON.stringify(value)}`);
   }
   if (!routesOk) diffs.push(`teleport routes ${JSON.stringify(routes.map((r) => r.system.destinations))}`);
@@ -365,7 +367,7 @@ async function importGate(version) {
     diffs.length ? 'FAIL' : 'PASS',
     diffs.length
       ? diffs.join('; ')
-      : `2 scenes, levels [2,1], walls [18,2], doors [2,1] (1 secret), lights [2,0], regions ${JSON.stringify(actual.regions)}, sounds [1,0], 2 routes resolved, 3 advisory warnings`,
+      : `2 scenes, levels [2,1], walls [18,2], doors [2,1] (1 secret), lights [2,0], regions ${JSON.stringify(actual.regions)}, sounds [1,0], 2 routes resolved, ${expected.warnings} advisory warnings`,
   );
 }
 
