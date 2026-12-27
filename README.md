@@ -19,17 +19,27 @@ This alpha targets the [RC2 specification](https://universalvtt.org/UNIVERSAL_VT
 
 1. As GM, open **Scenes → Import UVTT v2**.
 2. Select `.uvtt2z` or `.gvtt` files. For travel between archives, keep their original filenames and select them together.
-3. Check the scene counts and warnings. Leave **Stack matching floors** checked to group compatible floors as levels in one scene.
+3. Review the scene counts, floor options and warnings.
 4. Click **Import**. Each import creates new scenes rather than replacing existing ones.
-
-![Bellwood import preview with scene counts and floor options](screenshots/bellwood-import-crop.png)
 
 Imported scenes remain playable without the module. Keep it enabled to sync travel routes with doors.
 
 ## Demo maps
 
-- [Willowcross Tavern and Cellar](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/willowcross.uvtt2z) and [Basalt Ravine](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/ravine.uvtt2z): Take the stairs to the cellar, then travel to the ravine and back.
-- [Bellwood Listening Woods](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/bellwood.uvtt2z): Three bird recordings loop near the north, west and east trees. Volume rises as a token approaches.
+[Willowcross Tavern and Cellar](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/willowcross.uvtt2z) · [Basalt Ravine](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/ravine.uvtt2z) · [Bellwood Listening Woods](https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/bellwood.uvtt2z)
+
+Import Willowcross and Basalt Ravine together to connect the cellar and the ravine. Bellwood works on its own.
+
+## Screenshots
+
+| Foundry VTT | Feature |
+| --- | --- |
+| [<img src="screenshots/bellwood-import-crop.png" width="540" alt="Bellwood import dialog showing 48 walls and 3 sounds">](screenshots/bellwood-import-crop.png) | **Import preview**<br>Check scene contents before importing. **Stack matching floors** groups compatible maps into levels of one scene. |
+| [<img src="screenshots/willowcross-tavern-walls.jpg" width="540" alt="Wall segments around the Willowcross tavern and stable">](screenshots/willowcross-tavern-walls.jpg) | **Walls, doors and windows**<br>Use **Wall Controls** to edit the walls, doors and windows of the Willowcross tavern and stable independently of the artwork. |
+| [<img src="screenshots/willowcross-tavern-lights.jpg" width="540" alt="Light sources and their ranges in the tavern and stable">](screenshots/willowcross-tavern-lights.jpg) | **Lighting**<br>The outlines show how far each light reaches. Use **Lighting Controls** to adjust the tavern hearth and stable lamps individually. |
+| [<img src="screenshots/willowcross-cellar-routes.jpg" width="540" alt="Stairs and a mountain marker in Willowcross Cellar">](screenshots/willowcross-cellar-routes.jpg) | **Travel between maps**<br>The stairs lead back to the tavern level. The mountain marker at the end of the east passage leads to Basalt Ravine, a separate scene. |
+| [<img src="screenshots/basalt-ravine-walls.jpg" width="540" alt="Wall vertices tracing rock formations on both sides of the lava river">](screenshots/basalt-ravine-walls.jpg) | **Irregular walls**<br>In Basalt Ravine, linked wall segments follow the edges of the rocks. Drag a white endpoint to reshape the boundary. |
+| [<img src="screenshots/bellwood-ambient-sounds.jpg" width="540" alt="Three overlapping sound radii around trees in Bellwood">](screenshots/bellwood-ambient-sounds.jpg) | **Ambient sound**<br>Each circle marks the range of a different bird recording. The sound grows louder as a token approaches its tree. |
 
 ## Limits
 
