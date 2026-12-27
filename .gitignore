@@ -1,0 +1,9 @@
+node_modules/
+*.uvtt2z
+*.gvtt
+.env*
+*.zip
+uploads/
+*password*
+data/
+__pycache__/

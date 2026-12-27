@@ -1,0 +1,2 @@
+# Wayfarer · UVTT v2 for Foundry 14
+GM-only local archive importer. Walk a token from Willowcross Tavern down the stairs into its cellar and out to Basalt Ravine — native documents, no separate renderer. No remote code, DRM handling, external asset requests, campaign secrets or v13 migrations. Copy module/ to Data/modules/uvtt-native and enable in a new world. Run node --test tests/*.test.mjs with Node 24. Keep credentials and private maps outside the repository.

@@ -1,0 +1,2 @@
+# Terms
+Archive — a local package of maps and media. Map — one floor or site with its own coordinate system. Stack — compatible maps at different heights occupying one scene. Landing — the named safe end of a route. Route — directed connection from a trigger to a landing. Portal — physical door or window, distinct from a route. Batch — maps imported together, with references scoped to that import.
