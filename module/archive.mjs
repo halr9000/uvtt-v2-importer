@@ -1,4 +1,6 @@
 // Local, read-only ZIP32 import. No Foundry globals, network access or archive code execution.
+import { checkLayer, schemaWarnings, SNAPSHOTS } from './schema-check.mjs';
+
 const MiB = 1024 * 1024;
 const limits = {
   file: 192 * MiB,
@@ -409,6 +411,9 @@ export async function readArchive(file) {
   checkComplexity(documents);
   const manifest = parseDocument(documents, 'manifest.json');
   validateCatalog(manifest);
+  const manifestSchema = checkLayer('manifest', manifest);
+  schemaWarnings('manifest.json', manifestSchema, warnings);
+  const schemaMaps = [];
   const maps = manifest.map_catalog.map((entry) => {
     const references = new Set(); // Do not infer backgrounds from roof or door artwork.
     const geo = parseDocument(documents, entry.path + 'geometry.json', references);
@@ -423,6 +428,11 @@ export async function readArchive(file) {
       check(object(entities.audio), 'Invalid entities audio');
       validateLists(entities.audio, ['zones']);
     }
+    const geometrySchema = checkLayer('geometry', geo);
+    const entitiesSchema = checkLayer('entities', entities);
+    schemaWarnings(entry.path + 'geometry.json', geometrySchema, warnings);
+    schemaWarnings(entry.path + 'entities.json', entitiesSchema, warnings);
+    schemaMaps.push({ id: entry.id, path: entry.path, geometry: geometrySchema, entities: entitiesSchema });
     const image = mapImage(
       entry,
       assets,
@@ -433,5 +443,12 @@ export async function readArchive(file) {
     );
     return { entry, geo, entities, image };
   });
-  return { name: file.name, manifest, maps, assets, warnings };
+  return {
+    name: file.name,
+    manifest,
+    maps,
+    assets,
+    warnings,
+    schema: { snapshots: SNAPSHOTS, manifest: manifestSchema, maps: schemaMaps },
+  };
 }

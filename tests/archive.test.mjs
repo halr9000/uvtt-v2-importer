@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 // An independent ZIP32 fixture writer. Allow individual header fields to lie.
 function zip(entries, filename = 'tavern.uvtt2z', comment = '') {
@@ -303,7 +304,10 @@ test('verifies optional manifest.hash receipts before parsing JSON in both upstr
   const hashes = good.map(([path, data]) => [path, createHash('sha256').update(data).digest('hex')]);
   for (const lines of [hashes.map(([p, h]) => `${p}:${h}`), hashes.map(([p, h]) => `${h}  ${p}`)]) {
     const withReceipt = (list) => read(zip([...good, ['manifest.hash', list.join('\n') + '\n']]));
-    assert.deepEqual((await withReceipt(lines)).warnings, []);
+    assert.deepEqual(
+      (await withReceipt(lines)).warnings.filter((warning) => !warning.startsWith('UVTT schema ')),
+      [],
+    );
     await assert.rejects(withReceipt(lines.slice(1)), /manifest.hash/);
     await assert.rejects(withReceipt([...lines, lines[0]]), /manifest.hash/);
     await assert.rejects(withReceipt([...lines, 'bad']), /manifest.hash/);
@@ -347,4 +351,79 @@ test('limits structural complexity of JSON without treating quoted punctuation a
   );
   const excessive = '{"notes":[' + '0,'.repeat(1000000) + '0]}';
   await assert.rejects(read(zip([...good.slice(0, 2), [good[2][0], excessive], image])), /complexity/);
+});
+
+const upstream = (rev, name) =>
+  readFileSync(new URL(`./fixtures/upstream/${rev}/sample-${name}.json`, import.meta.url));
+const demo = (name) => readFileSync(new URL(`./fixtures/demo/${name}.json`, import.meta.url));
+const layerResult = (check, snapshot) => check.results.find((result) => result.snapshot === snapshot);
+
+test('records both published schema snapshots and accepts documents valid under either', async () => {
+  const sampleManifest = JSON.parse(upstream('v2.0.0', 'manifest'));
+  const path = sampleManifest.map_catalog[0].path;
+  const pack = (geometry) =>
+    zip([
+      ['manifest.json', JSON.stringify(sampleManifest)],
+      [`${path}geometry.json`, geometry],
+      [`${path}entities.json`, upstream('v2.0.0', 'entities')],
+      ['assets/basemap.webp', webp],
+    ]);
+  for (const geometry of [upstream('v2.0.0', 'geometry'), upstream('master', 'geometry')]) {
+    const result = await read(pack(geometry));
+    assert.deepEqual(
+      result.schema.snapshots.map((snapshot) => [snapshot.id, snapshot.version, snapshot.ref]),
+      [
+        ['v2.0.0', '2.0.0', 'v2.0.0'],
+        ['master', '2.0.0-rc2', 'master'],
+      ],
+    );
+    assert.deepEqual(result.schema.manifest.passed, ['v2.0.0']);
+    assert.equal(layerResult(result.schema.manifest, 'master').status, 'unusable');
+    assert.deepEqual(result.schema.maps[0].geometry.passed, ['v2.0.0']);
+    assert.deepEqual(
+      layerResult(result.schema.maps[0].geometry, 'master').errors.map((e) => `${e.path}: ${e.message}`),
+      [
+        "geometry.portals.0: 'path' is a required property",
+        "geometry.portals.0: Additional properties are not allowed ('line' was unexpected)",
+      ],
+    );
+    assert.deepEqual(result.schema.maps[0].entities.passed, ['v2.0.0', 'master']);
+    const text = result.warnings.join('\n');
+    assert.match(
+      text,
+      /UVTT schema maps\/upper_labyrinth\/geometry\.json: accepted by v2\.0\.0 only; 2\.0\.0-rc2: geometry\.portals\.0: 'path' is a required property/,
+    );
+    assert.doesNotMatch(text, /UVTT schema manifest\.json/);
+    assert.doesNotMatch(text, /UVTT schema maps\/upper_labyrinth\/entities\.json/);
+    assert.equal(result.maps[0].image, 'assets/basemap.webp');
+  }
+});
+
+test('warns about upstream document defects instead of blocking the import', async () => {
+  const sampleManifest = JSON.parse(upstream('v2.0.0', 'manifest'));
+  delete sampleManifest.author;
+  delete sampleManifest.license;
+  const path = sampleManifest.map_catalog[0].path;
+  const result = await read(
+    zip([
+      ['manifest.json', JSON.stringify(sampleManifest)],
+      [`${path}geometry.json`, demo('willowcross-cellar-geometry')],
+      [`${path}entities.json`, demo('ravine-entities')],
+      ['assets/basemap.webp', webp],
+    ]),
+  );
+  const text = result.warnings.join('\n');
+  assert.match(
+    text,
+    /UVTT schema manifest\.json: no published version accepts it \(v2\.0\.0: 'author' is a required property; 'license' is a required property\)/,
+  );
+  assert.match(
+    text,
+    /UVTT schema maps\/upper_labyrinth\/geometry\.json: accepted by 2\.0\.0-rc2 only; v2\.0\.0: geometry\.portals\.0: 'line' is a required property/,
+  );
+  assert.match(text, /UVTT schema maps\/upper_labyrinth\/entities\.json: no published version accepts it/);
+  assert.deepEqual(result.schema.maps[0].entities.passed, []);
+  assert.equal(result.schema.maps[0].entities.results[0].errors[0].path, 'landing_zones.0');
+  assert.equal(result.maps.length, 1);
+  assert.equal(result.maps[0].image, 'assets/basemap.webp');
 });

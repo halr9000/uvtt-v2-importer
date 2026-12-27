@@ -1,0 +1,73 @@
+{
+  "format_version": "2.0.0",
+  "lights": [
+    {
+      "id": "lava_glow_0",
+      "type": "point",
+      "position": {
+        "x": 10.5,
+        "y": 4.7,
+        "z": 5
+      },
+      "color": "#ff652a",
+      "dim_radius": 15,
+      "bright_radius": 6.75,
+      "decay": "inverse_square",
+      "animation": {
+        "type": "flicker",
+        "speed": 1.5,
+        "intensity_variance": 0.2
+      }
+    },
+    {
+      "id": "lava_glow_1",
+      "type": "point",
+      "position": {
+        "x": 10.5,
+        "y": 7.2,
+        "z": 5
+      },
+      "color": "#ff652a",
+      "dim_radius": 15,
+      "bright_radius": 6.75,
+      "decay": "inverse_square",
+      "animation": {
+        "type": "flicker",
+        "speed": 1.5,
+        "intensity_variance": 0.2
+      }
+    }
+  ],
+  "landing_zones": [
+    {
+      "id": "ravine_gate",
+      "name": "Ravine Gate",
+      "is_default": true,
+      "coordinates": [
+        3.5,
+        5.5
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "travel_ravine_gate",
+      "type": "teleport",
+      "trigger_bounds": {
+        "shape": "circle",
+        "center": {
+          "x": 2.5,
+          "y": 5.5
+        },
+        "radius": 0.48
+      },
+      "conditions": {
+        "requires_interaction": false
+      },
+      "destination": {
+        "type": "inter_map",
+        "uri": "relative://willowcross.uvtt2z#cellar_gate"
+      }
+    }
+  ]
+}

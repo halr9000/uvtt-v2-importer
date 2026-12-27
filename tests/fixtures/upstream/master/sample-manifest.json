@@ -1,0 +1,35 @@
+{
+  "format_version": "2.0.0",
+  "uvtt_version": "2.0.0",
+  "campaign_name": "Ghul's Labyrinth - Level 01",
+  "author": "TheGeolama",
+  "license": "CC-BY-NC-4.0",
+  "hardware_profile": {
+    "minimum_pipeline": "webgl2",
+    "recommended_pipeline": "webgpu",
+    "requires_compute_shaders": false
+  },
+  "map_catalog": [
+    {
+      "id": "ghuls-labyrinth-lvl1",
+      "name": "Upper Labyrinth",
+      "slug": "upper-labyrinth",
+      "path": "maps/upper_labyrinth/",
+      "z_index": 0
+    }
+  ],
+  "extensions": {
+    "foundryvtt": {
+      "version": "1.0.0",
+      "grid_color": "#ff000088",
+      "ambient_fog_color": "#111122"
+    },
+    "environment": {
+      "global_wind": {
+        "speed": 5.0,
+        "angle": 45.0,
+        "gust_variance": 0.15
+      }
+    }
+  }
+}

@@ -1,0 +1,339 @@
+{
+  "format_version": "2.0.0",
+  "resolution": {
+    "map_origin": {
+      "x": 0,
+      "y": 0
+    },
+    "grid_size": {
+      "x": 64,
+      "y": 64
+    },
+    "units_per_grid": 5,
+    "unit_name": "ft",
+    "topology": {
+      "type": "square"
+    }
+  },
+  "geometry": {
+    "walls": [
+      {
+        "id": "stone_0",
+        "type": "standard",
+        "height": {
+          "bottom": 0,
+          "top": 10
+        },
+        "path": [
+          {
+            "type": "move",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "type": "line",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "type": "line",
+            "x": 13,
+            "y": 1
+          },
+          {
+            "type": "line",
+            "x": 14,
+            "y": 2
+          },
+          {
+            "type": "line",
+            "x": 14,
+            "y": 4
+          },
+          {
+            "type": "line",
+            "x": 19.5,
+            "y": 4
+          },
+          {
+            "type": "line",
+            "x": 19.5,
+            "y": 7
+          },
+          {
+            "type": "line",
+            "x": 14,
+            "y": 7
+          },
+          {
+            "type": "line",
+            "x": 14,
+            "y": 10
+          },
+          {
+            "type": "line",
+            "x": 13,
+            "y": 11
+          },
+          {
+            "type": "line",
+            "x": 2,
+            "y": 11
+          },
+          {
+            "type": "line",
+            "x": 1,
+            "y": 10
+          },
+          {
+            "type": "line",
+            "x": 1,
+            "y": 2
+          }
+        ]
+      },
+      {
+        "id": "stone_1",
+        "type": "standard",
+        "height": {
+          "bottom": 0,
+          "top": 10
+        },
+        "path": [
+          {
+            "type": "move",
+            "x": 6,
+            "y": 1
+          },
+          {
+            "type": "line",
+            "x": 6,
+            "y": 5
+          }
+        ]
+      },
+      {
+        "id": "stone_2",
+        "type": "standard",
+        "height": {
+          "bottom": 0,
+          "top": 10
+        },
+        "path": [
+          {
+            "type": "move",
+            "x": 6,
+            "y": 6.5
+          },
+          {
+            "type": "line",
+            "x": 6,
+            "y": 11
+          }
+        ]
+      },
+      {
+        "id": "stone_3",
+        "type": "standard",
+        "height": {
+          "bottom": 0,
+          "top": 10
+        },
+        "path": [
+          {
+            "type": "move",
+            "x": 8.65,
+            "y": 7.9
+          },
+          {
+            "type": "line",
+            "x": 8.65,
+            "y": 10.5
+          },
+          {
+            "type": "line",
+            "x": 10.35,
+            "y": 10.5
+          },
+          {
+            "type": "line",
+            "x": 10.35,
+            "y": 7.9
+          }
+        ]
+      },
+      {
+        "id": "spring",
+        "type": "standard",
+        "height": {
+          "bottom": 0,
+          "top": 10
+        },
+        "path": [
+          {
+            "type": "move",
+            "x": 13.25,
+            "y": 3
+          },
+          {
+            "type": "bezier",
+            "cp1": {
+              "x": 13.25,
+              "y": 3.69036
+            },
+            "cp2": {
+              "x": 12.69036,
+              "y": 4.25
+            },
+            "to": {
+              "x": 12.0,
+              "y": 4.25
+            }
+          },
+          {
+            "type": "bezier",
+            "cp1": {
+              "x": 11.30964,
+              "y": 4.25
+            },
+            "cp2": {
+              "x": 10.75,
+              "y": 3.69036
+            },
+            "to": {
+              "x": 10.75,
+              "y": 3.0
+            }
+          },
+          {
+            "type": "bezier",
+            "cp1": {
+              "x": 10.75,
+              "y": 2.30964
+            },
+            "cp2": {
+              "x": 11.30964,
+              "y": 1.75
+            },
+            "to": {
+              "x": 12.0,
+              "y": 1.75
+            }
+          },
+          {
+            "type": "bezier",
+            "cp1": {
+              "x": 12.69036,
+              "y": 1.75
+            },
+            "cp2": {
+              "x": 13.25,
+              "y": 2.30964
+            },
+            "to": {
+              "x": 13.25,
+              "y": 3.0
+            }
+          }
+        ],
+        "directional_blocks": {
+          "left_to_right": [
+            "movement"
+          ],
+          "right_to_left": [
+            "movement"
+          ]
+        }
+      },
+      {
+        "id": "wine_screen",
+        "type": "standard",
+        "height": {
+          "bottom": 0,
+          "top": 10
+        },
+        "path": [
+          {
+            "type": "move",
+            "x": 2,
+            "y": 7.5
+          },
+          {
+            "type": "line",
+            "x": 4.5,
+            "y": 7.5
+          }
+        ],
+        "directional_blocks": {
+          "left_to_right": [
+            "sight",
+            "light",
+            "movement"
+          ],
+          "right_to_left": [
+            "movement"
+          ]
+        }
+      }
+    ],
+    "portals": [
+      {
+        "id": "wine_door",
+        "type": "door",
+        "height": {
+          "bottom": 0,
+          "top": 10
+        },
+        "path": [
+          {
+            "type": "move",
+            "x": 6,
+            "y": 5
+          },
+          {
+            "type": "line",
+            "x": 6,
+            "y": 6.5
+          }
+        ],
+        "state": "closed",
+        "blocks": [
+          "movement",
+          "light",
+          "sight"
+        ]
+      }
+    ],
+    "zones": [
+      {
+        "id": "spilt_wine",
+        "path": [
+          {
+            "x": 2,
+            "y": 8
+          },
+          {
+            "x": 5,
+            "y": 8
+          },
+          {
+            "x": 5,
+            "y": 10
+          },
+          {
+            "x": 2,
+            "y": 10
+          }
+        ],
+        "properties": {
+          "visibility": "gm_only"
+        },
+        "traits": [
+          "difficult_terrain",
+          "wine"
+        ]
+      }
+    ],
+    "overhead": []
+  }
+}

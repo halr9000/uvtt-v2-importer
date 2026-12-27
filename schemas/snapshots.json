@@ -1,0 +1,24 @@
+{
+  "source": "https://github.com/TheGeolama/uvtt-v2-specification",
+  "layers": ["manifest", "geometry", "entities"],
+  "snapshots": [
+    {
+      "id": "v2.0.0",
+      "label": "v2.0.0",
+      "version": "2.0.0",
+      "ref": "v2.0.0",
+      "commit": "d03fb1cfeb81a6e28f8799280036c67102fd671c",
+      "directory": "schemas/v2.0.0",
+      "source": "https://github.com/TheGeolama/uvtt-v2-specification/tree/v2.0.0/schemas"
+    },
+    {
+      "id": "master",
+      "label": "2.0.0-rc2",
+      "version": "2.0.0-rc2",
+      "ref": "master",
+      "commit": "1ac5b6b9fa56475208b3308cf8e58913ececd236",
+      "directory": "schemas/master",
+      "source": "https://github.com/TheGeolama/uvtt-v2-specification/tree/1ac5b6b9fa56475208b3308cf8e58913ececd236/schemas"
+    }
+  ]
+}
