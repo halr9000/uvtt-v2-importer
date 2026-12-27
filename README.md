@@ -6,6 +6,8 @@ Wayfarer imports local `.uvtt2z` and `.gvtt` archives as native Foundry scenes, 
 
 [Official UVTT v2 site](https://universalvtt.org/) · [RC2 specification](https://universalvtt.org/UNIVERSAL_VTT_V2_SPEC.html)
 
+Wayfarer handles the repetitive map setup. Wall rules for sight, light, movement and sound stay separate; teleport zones become Foundry regions, and audio responds to token distance. Import connected maps together to link doors across scenes. Review the preview, then get back to encounter prep instead of tracing geometry and wiring routes by hand.
+
 ## Install
 
 In Foundry v14, open **Setup → Add-on Modules → Install Module** and paste the [Wayfarer manifest URL](https://github.com/halr9000/uvtt-native/releases/download/v1.0.1-alpha.1/module.json).
