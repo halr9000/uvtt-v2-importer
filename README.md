@@ -43,7 +43,20 @@ Import Willowcross and Basalt Ravine together to connect the cellar and the ravi
 
 ## Conformance
 
-Two upstream specification snapshots are exercised, because their archives differ: tag `v2.0.0` (portals use `line`) and `2.0.0-rc2` (portals use `path`, geometry has semantic zones). Both portal forms import as doors.
+Two upstream specification snapshots are exercised, because their archives differ: the target `2.0.0-rc2` (portals use `path`, geometry has semantic zones) and the older release tag `v2.0.0` (portals use `line`), kept for compatibility. Both portal forms import as doors.
+
+### Conformance target
+
+**We build against the published `2.0.0-rc2` master specification** — the version [universalvtt.org](https://universalvtt.org/) serves, dated September 24, 2026, repository commit `1ac5b6b`. Its prose, its geometry and entities schemas and its Python conformance suite agree: `path` portals, semantic zones, `map_catalog` archives.
+
+| Upstream artifact | Last change | Role here |
+| --- | --- | --- |
+| Spec `2.0.0-rc2` (published master) | 2026-09-24, repo `1ac5b6b` 2026-10-06 | **Target** |
+| Schemas and validator (`schemas/`, `tests/`) | 2026-09-24 | Target gates |
+| Release tag `v2.0.0` (`d03fb1cf`) | 2026-07-26 | Compatibility only — those archives still import |
+| This module | current | … |
+
+The tag predates the published rc2 wording and disagrees with it on portal geometry, so only one of the two can be a conformance target. We follow rc2 and do not chase the tag's Go validator (which requires a root-only layout its own sample manifest does not use) or its receipt templates. Upstream has had no code commit since October 6, 2026.
 
 ```bash
 node tools/ci-gates.mjs
@@ -57,7 +70,7 @@ That runs every gate in the order CI runs them: Node tests, published schema val
 
 Some spec detail is still lost in translation. [Full analysis](https://grim.taileffc7.ts.net/app/hermes-ssvae65y2a26/uvtt-v2-gaps.md) · [Tracking issue](https://github.com/halr9000/uvtt-v2-importer/issues/5)
 
-- **Root single-map archives are rejected.** An archive without `map_catalog` (root `geometry.json` and `entities.json`, the layout the tagged Go validator expects) fails with `Invalid map_catalog`. The compound `map_catalog` layout used by the published demos and upstream generators is required.
+- **Root single-map archives are rejected.** An archive without `map_catalog` (root `geometry.json` and `entities.json`, the layout the superseded `v2.0.0` Go validator expects) fails with `Invalid map_catalog`. The published rc2 specification uses catalogue archives, which the module requires.
 - **Travel conditions are all-or-nothing.** Inactive or hidden routes, key-item gates and modes that exclude walking import as disabled regions, because Foundry cannot test a key or a movement mode. Two walking-compatible modes still fire for every mode. The importer enables a route through `toggleBehavior` or a door sync, not a condition check.
 - **GM-only is not a Foundry role for lights, sounds or walls.** A GM-only light, sound or tile is hidden from every user; a GM-only wall still blocks; a hidden wall or portal blocks nothing. Per-player illusions and wall disbelief are stored as flags only.
 - **Broken doors import open.** Foundry has open, closed and locked, so a `broken` door becomes an open door with a warning and `state: broken` in its flags. Door state artwork (`uri_open`, `uri_closed`, `uri_broken`) is not applied.
@@ -70,7 +83,7 @@ Some spec detail is still lost in translation. [Full analysis](https://grim.tail
 
 ### Conformance gate exceptions
 
-Recorded by `node tests/conformance.mjs` as `KNOWN`; each is an upstream contradiction, not a module defect:
+Recorded by `node tests/conformance.mjs` as `KNOWN`; each is an upstream contradiction, not a module defect. Rows against the `v2.0.0` tag are compatibility checks only — the target gates are the `2.0.0-rc2` rows and the module's own gates, so an unpassable tag row is expected and not a gap:
 
 - **rc2 suite rejects v2.0.0 portals.** `2.0.0-rc2` `master-test-suite.py` fails a valid `v2.0.0` archive with `Portal ... contains deprecated 'line' object instead of 'path'`. The v2.0.0 schema requires `line`; the importer accepts both.
 - **Tagged Go validator checks one layout.** `v2.0.0` `validate_conformance.go` requires root `geometry.json`/`entities.json`, so it fails every compound `map_catalog` archive, including the ones its own generator writes.
