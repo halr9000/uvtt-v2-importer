@@ -8,3 +8,5 @@
   `willowcross.uvtt2z` demo archive (release `v1.0.2-beta.1`).
 - `demo/ravine-entities.json` — `maps/ravine/entities.json` from the published `ravine.uvtt2z`
   demo archive (release `v1.0.2-beta.1`).
+- `conformance/v2.0.0/` and `conformance/rc2/` — importable conformance archives for the two
+  upstream snapshots, built by `conformance/build.py`; see `conformance/README.md`.

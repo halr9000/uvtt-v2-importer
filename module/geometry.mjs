@@ -11,6 +11,16 @@ function endpoint(command) {
   return null;
 }
 
+// UVTT v2.0.0 portals carry `line` {p1, p2}; 2.0.0-rc2 portals and all walls carry `path`.
+function portalPath(source) {
+  const path = list(source?.path);
+  if (path.length) return path;
+  const line = source?.line;
+  if (validPoint(line?.p1) && validPoint(line?.p2))
+    return [{ type: 'move', ...line.p1 }, { type: 'line', ...line.p2 }];
+  return path;
+}
+
 function documentData(ctx, source, extra = {}) {
   const data = { sourceId: source.id, ...extra };
   if (typeof source.type === 'string') data.type = source.type;
@@ -58,7 +68,7 @@ function snapVertices(geometry) {
   }
   for (const kind of ['walls', 'portals', 'zones'])
     for (const source of list(geometry[kind])) {
-      const path = list(source?.path);
+      const path = kind === 'portals' ? portalPath(source) : list(source?.path);
       if (kind === 'zones' && !path.every(validPoint)) continue;
       for (const command of path) {
         const p = kind === 'zones' ? command : endpoint(command);
@@ -201,11 +211,13 @@ export function convertGeometry(geometry, ctx) {
   const snap = snapVertices(geometry);
   const pixel = ({ x, y }) => ctx.point({ x, y }).map(Math.round);
   for (const kind of ['walls', 'portals'])
-    for (const source of list(geometry[kind])) {
-      if (!list(source?.path).length) {
+    for (let source of list(geometry[kind])) {
+      const path = kind === 'portals' ? portalPath(source) : list(source?.path);
+      if (!path.length) {
         ctx.warn(`${source?.id ?? kind}: Vector path is missing.`);
         continue;
       }
+      if (source.path !== path) source = { ...source, path };
       const states = {
         ethereal: (source.states?.ethereal ?? source.ethereal) === true,
         disbelieved_by: list(source.states?.disbelieved_by).filter((id) => typeof id === 'string'),

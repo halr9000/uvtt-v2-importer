@@ -91,6 +91,27 @@ test('handles secret doors, operable windows and independent blocks without eras
   ]);
 });
 
+test('reads v2.0.0 line portals as doors', () => {
+  const blocks = ['light', 'sight', 'movement'];
+  const { walls, warnings } = convert({
+    walls: [{ id: 'frame', path }],
+    portals: [
+      { id: 'door_v2', type: 'door', sub_type: 'standard', state: 'closed', line: { p1: p(1, 1), p2: p(3, 1) }, blocks },
+      { id: 'secret_v2', type: 'door', sub_type: 'secret', state: 'closed', line: { p1: p(1, 1), p2: p(3, 1) }, blocks },
+      { id: 'broken', type: 'door', line: { p1: p(1, 1) } },
+    ],
+  });
+  assert.deepEqual(
+    walls.map((w) => [flags(w).sourceId, w.door, w.c]),
+    [
+      ['frame', 0, [110, 150, 310, 150]],
+      ['door_v2', 1, [110, 150, 310, 150]],
+      ['secret_v2', 2, [110, 150, 310, 150]],
+    ],
+  );
+  assert.match(warnings.join(' '), /broken: Vector path is missing/);
+});
+
 test('maps each side independently, using one wall for matching restrictions', () => {
   const { walls } = convert({
     walls: [

@@ -1,6 +1,7 @@
 node_modules/
 *.uvtt2z
 *.gvtt
+!tests/fixtures/conformance/**/*.uvtt2z
 .env*
 *.zip
 uploads/
