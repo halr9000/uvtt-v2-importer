@@ -165,6 +165,7 @@ function open() {
  <section><label><input type="checkbox" name="stack" checked>Stack matching floors</label><label>Floor spacing <input type="number" name="floorHeight" min="1" max="1000" value="10"></label>
  <label><input type="checkbox" name="vision" checked>Token vision</label><label><input type="checkbox" name="daylight" checked>Global light</label>
  <label><input type="checkbox" name="interaction">Confirm travel</label></section>
+ <p class="hint">Put matching floors into one scene as Levels — uncheck for one scene per floor.</p>
  <div></div><output aria-live="polite"></output>
  <footer><button type="button">Cancel</button><button type="button" disabled>Import</button></footer>`;
   document.body.append(d);
@@ -221,7 +222,7 @@ function open() {
         img.src = URL.createObjectURL(plan.uploads.find((f) => bg.endsWith('/' + f.name)));
         urls.push(img.src);
         img.alt = '';
-        span.textContent = `${s.name}\n${count(s.levels.length, 'level')} · ${count(s.walls.length, 'wall')} · ${count(s.lights.length, 'light')} · ${count(s.sounds.length, 'sound')} · ${count(s.regions.length, 'region')}`;
+        span.textContent = `${s.name}\n${count(1, 'scene')} with ${count(s.levels.length, 'level')} · ${count(s.walls.length, 'wall')} · ${count(s.lights.length, 'light')} · ${count(s.sounds.length, 'sound')} · ${count(s.regions.length, 'region')}`;
         row.append(img, span);
         list.append(row);
       }
