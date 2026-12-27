@@ -16,8 +16,30 @@ test('README links to the official UVTT v2 specification and downloadable demos'
 });
 
 test('alpha is labelled and installs without a latest stable release', () => {
-  assert.match(manifest.title, /alpha/i);
+  assert.match(manifest.version, /-alpha\.\d+$/);
+  assert.ok(readme.includes(manifest.manifest));
   assert.match(manifest.description, /RC2/i);
   assert.equal(manifest.manifest, `${manifest.url}/releases/download/v${manifest.version}/module.json`);
-  assert.equal(manifest.download, `${manifest.url}/releases/download/v${manifest.version}/uvtt-native.zip`);
+  assert.equal(manifest.download, `${manifest.url}/releases/download/v${manifest.version}/${manifest.id}.zip`);
+});
+
+test('the module, repository and README use the same name', () => {
+  assert.equal(manifest.id, 'uvtt-v2-importer');
+  assert.equal(manifest.title, 'UVTT v2 Importer');
+  assert.equal(manifest.url, `https://github.com/halr9000/${manifest.id}`);
+  assert.equal(readme.split('\n')[0], `# ${manifest.title}`);
+  for (const file of [...manifest.esmodules, ...manifest.styles]) {
+    assert.ok(readFileSync(new URL(`../module/${file}`, import.meta.url)).length);
+  }
+});
+
+test('door sync reads prior imports without changing their flags', async () => {
+  const { MOD, importFlags } = await import('../module/identity.mjs');
+  assert.equal(MOD, manifest.id);
+  const legacy = Object.freeze({ gate: { ids: ['door'] } });
+  const current = { gate: null };
+  const flags = Object.freeze({ 'uvtt-native': legacy });
+  assert.equal(importFlags({ flags }), legacy);
+  assert.equal(importFlags({ flags: { ...flags, [MOD]: current } }), current);
+  assert.equal(importFlags({ flags: {} }), undefined);
 });

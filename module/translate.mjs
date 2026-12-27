@@ -1,5 +1,6 @@
 import { convertGeometry } from './geometry.mjs';
-export const MOD = 'uvtt-native';
+import { MOD } from './identity.mjs';
+
 const label = (s) =>
   String(s ?? '')
     .replace(/[<>{}\u0000-\u001f]/g, '')
@@ -41,10 +42,10 @@ function projection(m, manifest, warn) {
   } else if (kind === 'isometric' || kind === 'gridless') {
     type = 0;
     if (kind === 'isometric')
-      warn('Isometric maps import gridless; no perspective transform is applied.');
+      warn('Isometric maps import without a grid or perspective correction.');
   } else if (topo.type && kind !== 'square') throw Error('Unknown grid topology');
   if (dx !== dy && type === 1)
-    warn('Map has different horizontal and vertical grid spacing; Foundry uses the horizontal spacing.');
+    warn('Unequal grid spacing. Foundry uses the horizontal spacing.');
   const grid = {
     type,
     size,
@@ -157,7 +158,7 @@ function extras(m, c, scene) {
       continue;
     }
     const [x, y] = c.point(center);
-    if (pts) c.warn(`${z.id}: audio zone converted to a circular sound source.`);
+    if (pts) c.warn(`${z.id}: Converted the audio zone to a circle.`);
     scene.sounds.push({
       _id: c.id(),
       name: label(z.name ?? z.id),
@@ -186,7 +187,7 @@ function extras(m, c, scene) {
         scene.regions.push(
           region(c, w.name ?? w.id, bounds(w.bounds, c), { sourceId: w.id, emitter: w.type }),
         );
-      c.warn(`${w.id}: local or conflicting weather was not imported.`);
+      c.warn(`${w.id}: Skipped local or conflicting weather.`);
     }
   }
 }
@@ -336,7 +337,7 @@ export function translate(
           ['open', 'closed', 'locked'].includes(x),
         ),
       };
-      warn(`${ev.id}: Keep Wayfarer enabled to sync this route with its door.`);
+      warn(`${ev.id}: Keep UVTT v2 Importer enabled to sync this route with its door.`);
     }
     if (ev.conditions?.allowed_modes?.length) warn(`${ev.id}: Movement-mode filter was not applied.`);
     const system = {

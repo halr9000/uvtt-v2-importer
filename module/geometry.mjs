@@ -1,3 +1,5 @@
+import { MOD } from './identity.mjs';
+
 const list = (value) => (Array.isArray(value) ? value : []);
 const validPoint = (p) => Number.isFinite(p?.x) && Number.isFinite(p?.y);
 
@@ -13,7 +15,7 @@ function documentData(ctx, source, extra = {}) {
   if (typeof source.type === 'string') data.type = source.type;
   if (typeof source.sub_type === 'string') data.sub_type = source.sub_type;
   if (source.height) data.height = { bottom: source.height.bottom, top: source.height.top };
-  return { _id: ctx.id(), levels: [ctx.level], flags: { 'uvtt-native': data } };
+  return { _id: ctx.id(), levels: [ctx.level], flags: { [MOD]: data } };
 }
 
 function wallProperties(source, portal, ethereal) {
@@ -117,7 +119,7 @@ function* segments(source, snap, pixel, ctx) {
   for (const command of source.path) {
     const target = endpoint(command);
     if (!target) {
-      ctx.warn(`${source.id}: Invalid vector command; this path segment was skipped.`);
+      ctx.warn(`${source.id}: Skipped invalid path segment.`);
       start = undefined;
       continue;
     }
@@ -160,7 +162,7 @@ function behavior(ctx, source, type, name, system = {}, disabled = false) {
     name,
     system,
     disabled,
-    flags: { 'uvtt-native': { sourceId: source.id } },
+    flags: { [MOD]: { sourceId: source.id } },
   };
 }
 
@@ -220,7 +222,7 @@ export function convertGeometry(geometry, ctx) {
         disbelieved_by: list(source.states?.disbelieved_by).filter((id) => typeof id === 'string'),
       };
       if (states.disbelieved_by.length)
-        ctx.warn(`${source.id}: Per-player wall disbelief is retained in metadata; Foundry does not apply it.`);
+        ctx.warn(`${source.id}: Foundry stores per-player wall disbelief but does not enforce it.`);
       const properties = wallProperties(source, kind === 'portals', states.ethereal);
       for (const c of segments(source, snap, pixel, ctx)) {
         if (walls.length >= 25000) throw Error('Too many wall segments on one floor');
@@ -268,7 +270,7 @@ export function convertGeometry(geometry, ctx) {
     const uri = source.image?.uri;
     const src = typeof uri === 'string' && uri && ctx.asset(uri);
     if (!src) {
-      ctx.warn(`${source.id}: No overhead image was imported; the shelter region remains.`);
+      ctx.warn(`${source.id}: Imported the shelter region without its overhead image.`);
       continue;
     }
     tiles.push(overheadTile(ctx, source, points, elevation, src));

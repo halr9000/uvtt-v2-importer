@@ -1,5 +1,7 @@
 import { readArchive } from './archive.mjs';
-import { translate, MOD, gateClosed } from './translate.mjs';
+import { translate, gateClosed } from './translate.mjs';
+import { MOD, importFlags } from './identity.mjs';
+
 const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const id = () => foundry.utils.randomID();
 const gm = () => {
@@ -20,14 +22,14 @@ async function inspect(files, options = {}) {
     files.length && files.length <= 16 && [...files].reduce((n, f) => n + f.size, 0) <= 256 * 1024 ** 2,
     'Choose up to 16 archives (256 MiB total).',
   );
-  const dir = `worlds/${game.world.id}/wayfarer-${batch.toLowerCase()}`;
+  const dir = `worlds/${game.world.id}/${MOD}-${batch.toLowerCase()}`;
   let bytes = 0;
   for (const file of files) {
     const a = await readArchive(file);
     packs.push(a);
     paths.set(a, new Map());
     for (const b of a.assets.values()) bytes += b.size;
-    check(bytes <= 320 * 1024 ** 2, 'This batch has over 320 MiB of media. Import fewer archives at a time.');
+    check(bytes <= 320 * 1024 ** 2, 'Media exceeds 320 MiB. Select fewer archives.');
     for (const m of a.maps) {
       const b = a.assets.get(m.image);
       check(b?.type.startsWith('image/'), `No background image found for ${m.entry.slug}.`);
@@ -35,7 +37,7 @@ async function inspect(files, options = {}) {
       m.width = bmp.width;
       m.height = bmp.height;
       bmp.close();
-      check(m.width * m.height <= 64000000, 'Maximum 64 megapixels per background');
+      check(m.width * m.height <= 64000000, 'Background exceeds 64 megapixels.');
     }
   }
   function asset(a, key) {
@@ -57,9 +59,11 @@ async function inspect(files, options = {}) {
     doc.validate({ strict: true });
     for (const k of ['walls', 'tiles', 'regions', 'lights', 'sounds', 'levels'])
       check(doc[k].size === data[k].length, `Invalid ${k} in ${data.name}`);
-    const duplicate = game.scenes.some((s) => s.flags[MOD]?.archive === data.flags[MOD].archive);
-    if (duplicate)
-      plan.warnings.push(`${data.name} has been imported before. This creates a separate copy.`);
+  }
+  const archives = new Set(plan.scenes.map((s) => s.flags[MOD].archive));
+  for (const archive of archives) {
+    if (game.scenes.some((s) => importFlags(s)?.archive === archive))
+      plan.warnings.push(`A previous import used the filename ${archive}. This import creates new scenes.`);
   }
   return { ...plan, dir, uploads };
 }
@@ -70,7 +74,7 @@ async function install(plan, progress = () => {}) {
   const { scenes, batch, uploads, dir, warnings } = plan;
   let created = [];
   try {
-    check(!game.scenes.some((s) => s.flags[MOD]?.batch === batch), 'Already imported');
+    check(!game.scenes.some((s) => s.flags[MOD]?.batch === batch), 'This batch was already imported.');
     const picker = foundry.applications.apps.FilePicker.implementation;
     await picker.createDirectory('data', dir, { notify: false });
     for (const file of uploads) {
@@ -78,7 +82,7 @@ async function install(plan, progress = () => {}) {
       const result = await picker.upload('data', dir, file, {}, { notify: false });
       check(result?.path === `${dir}/${file.name}`, `Could not upload ${file.name}`);
     }
-    progress('Creating scenes and linking travel routes…');
+    progress('Creating scenes and travel links…');
     const C = SceneDoc();
     created = await C.createDocuments(scenes, {
       keepId: true,
@@ -131,17 +135,17 @@ async function importFiles(files, options) {
 }
 function open() {
   gm();
-  const old = document.querySelector('#wayfarer-import');
+  const old = document.querySelector('#uvtt-v2-importer');
   if (old) return old.focus();
   const d = document.createElement('dialog');
-  d.id = 'wayfarer-import';
-  d.setAttribute('aria-labelledby', 'wayfarer-title');
-  d.innerHTML = `<h2 id="wayfarer-title">Import UVTT v2</h2>
- <input aria-label="Connected archives" type="file" multiple accept=".uvtt2z,.gvtt">
+  d.id = 'uvtt-v2-importer';
+  d.setAttribute('aria-labelledby', 'uvtt-v2-importer-title');
+  d.innerHTML = `<h2 id="uvtt-v2-importer-title">Import UVTT v2</h2>
+ <input aria-label="UVTT v2 archives" type="file" multiple accept=".uvtt2z,.gvtt">
  <section><label><input type="checkbox" name="stack" checked>Stack matching floors</label><label>Floor spacing <input type="number" name="floorHeight" min="1" max="1000" value="10"></label>
  <label><input type="checkbox" name="vision" checked>Token vision</label><label><input type="checkbox" name="daylight" checked>Global light</label>
  <label><input type="checkbox" name="interaction">Confirm travel</label></section>
- <div></div><output aria-live="polite">Select connected .uvtt2z or .gvtt archives together to keep their travel links.</output>
+ <div></div><output aria-live="polite"></output>
  <footer><button type="button">Cancel</button><button type="button" disabled>Import</button></footer>`;
   document.body.append(d);
   const [cancel, run] = d.querySelectorAll('button'),
@@ -174,6 +178,12 @@ function open() {
     clear();
     lock(true);
     out.className = '';
+    run.textContent = 'Import';
+    if (!file.files.length) {
+      out.textContent = '';
+      lock(false);
+      return;
+    }
     out.textContent = 'Checking maps…';
     try {
       const opts = Object.fromEntries(
@@ -191,14 +201,14 @@ function open() {
         img.src = URL.createObjectURL(plan.uploads.find((f) => bg.endsWith('/' + f.name)));
         urls.push(img.src);
         img.alt = '';
-        span.textContent = `${s.name}\n${count(s.levels.length, 'level')} · ${count(s.walls.length, 'wall')} · ${count(s.lights.length, 'light')} · ${count(s.regions.length, 'region')}`;
+        span.textContent = `${s.name}\n${count(s.levels.length, 'level')} · ${count(s.walls.length, 'wall')} · ${count(s.lights.length, 'light')} · ${count(s.sounds.length, 'sound')} · ${count(s.regions.length, 'region')}`;
         row.append(img, span);
         list.append(row);
       }
       const routes = plan.scenes
         .flatMap((s) => s.regions)
         .filter((r) => r.behaviors.some((b) => b.type === 'teleportToken')).length;
-      out.textContent = [`${routes} travel links`, ...plan.warnings].join('\n');
+      out.textContent = [count(routes, 'travel link'), ...new Set(plan.warnings)].join('\n');
       run.textContent = `Import ${count(plan.scenes.length, 'scene')}`;
     } catch (e) {
       plan = null;
@@ -227,10 +237,10 @@ function open() {
   d.showModal();
 }
 function button(el) {
-  if (!game.user?.isGM || !el || el.querySelector('[data-wayfarer]')) return;
+  if (!game.user?.isGM || !el || el.querySelector('[data-uvtt-v2-importer]')) return;
   const b = document.createElement('button');
   b.type = 'button';
-  b.dataset.wayfarer = '';
+  b.setAttribute('data-uvtt-v2-importer', '');
   b.textContent = 'Import UVTT v2';
   b.onclick = open;
   el.querySelector('.directory-header .header-actions')?.after(b);
@@ -240,7 +250,7 @@ async function sync(s) {
   if (!game.users.activeGM?.isSelf) return;
   for (const r of s.regions)
     for (const b of r.behaviors) {
-      const gate = b.flags[MOD]?.gate;
+      const gate = importFlags(b)?.gate;
       if (!gate || b.type !== 'teleportToken') continue;
       const disabled = gateClosed(gate, s.walls);
       if (b.disabled !== disabled) await b.update({ disabled });
@@ -254,5 +264,5 @@ Hooks.once('ready', () => {
   if (!game.user.isGM) return;
   game.modules.get(MOD).api = { inspect, importFiles, open };
   button(document.querySelector('#scenes'));
-  for (const s of game.scenes) if (s.flags[MOD]) void sync(s);
+  for (const s of game.scenes) if (importFlags(s)) void sync(s);
 });

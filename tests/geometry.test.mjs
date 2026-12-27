@@ -30,7 +30,7 @@ const p = (x, y) => ({ x, y });
 const move = (x, y) => ({ type: 'move', x, y });
 const line = (x, y) => ({ type: 'line', x, y });
 const path = [move(1, 1), line(3, 1)];
-const flags = (doc) => doc.flags['uvtt-native'];
+const flags = (doc) => doc.flags['uvtt-v2-importer'];
 const restrictions = (w) => [w.dir, w.light, w.move, w.sight, w.sound];
 
 test('converts wall subpaths independently, retaining level, height and source', () => {

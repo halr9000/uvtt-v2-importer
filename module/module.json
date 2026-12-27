@@ -1,13 +1,25 @@
 {
-  "id": "uvtt-native",
-  "title": "Wayfarer • UVTT v2 Importer (Alpha)",
-  "version": "1.0.1-alpha.1",
-  "description": "Early alpha for testing. Imports UVTT v2.0.0-rc2 archives as native Foundry v14 scenes. The draft may change; test in a disposable world first.",
-  "url": "https://github.com/halr9000/uvtt-native",
-  "manifest": "https://github.com/halr9000/uvtt-native/releases/download/v1.0.1-alpha.1/module.json",
-  "download": "https://github.com/halr9000/uvtt-native/releases/download/v1.0.1-alpha.1/uvtt-native.zip",
-  "authors": [{ "name": "Wayfarer" }],
-  "compatibility": { "minimum": "14", "verified": "14.371", "maximum": "14" },
-  "esmodules": ["main.mjs"],
-  "styles": ["wayfarer.css"]
+  "id": "uvtt-v2-importer",
+  "title": "UVTT v2 Importer",
+  "version": "1.0.1-alpha.2",
+  "description": "Import UVTT v2 RC2 maps as editable scenes with walls, lights, sounds and travel links.",
+  "url": "https://github.com/halr9000/uvtt-v2-importer",
+  "manifest": "https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/module.json",
+  "download": "https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.1-alpha.2/uvtt-v2-importer.zip",
+  "authors": [
+    {
+      "name": "halr9000"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14.371",
+    "maximum": "14"
+  },
+  "esmodules": [
+    "main.mjs"
+  ],
+  "styles": [
+    "uvtt-v2-importer.css"
+  ]
 }

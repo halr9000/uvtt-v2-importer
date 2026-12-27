@@ -1,4 +1,4 @@
-"""Build both Wayfarer demo archives from local UVTT v1 maps. Requires Pillow."""
+"""Build the Willowcross and Basalt Ravine UVTT v2 demos from local UVTT v1 maps."""
 import argparse
 import base64
 import hashlib
