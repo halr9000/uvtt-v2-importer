@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import manifest from '../module/module.json' with { type: 'json' };
 
-const release = `${manifest.url}/releases/download/v${manifest.version}-beta.1`;
+const tag = /\/releases\/download\/(v[^/]+)\//.exec(manifest.manifest)[1];
+const release = `${manifest.url}/releases/download/${tag}`;
 const readme = readFileSync(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
 
 test('README links to the official UVTT v2 specification and downloadable demos', () => {

@@ -68,20 +68,23 @@ test('the README points contributors at the gates', () => {
 });
 
 test('module.json release tag agreement is checked against the version and both URLs', () => {
+  const expectedTag = /\/releases\/download\/(v[^/]+)\//.exec(manifest.manifest)[1];
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const tag = checkManifest(manifest);
-  assert.equal(tag.tag, 'v1.0.2-beta.1');
+  assert.equal(tag.tag, expectedTag);
   assert.deepEqual(tag.problems, []);
 
-  const wrongTag = checkManifest(manifest, 'v1.0.3-beta.1').problems;
+  const wrongTag = checkManifest(manifest, expectedTag.replace(/v\d+\.\d+\.\d+/, 'v9.9.9')).problems;
   assert.ok(wrongTag.some((problem) => /does not match module\.json version/.test(problem)));
   assert.ok(wrongTag.some((problem) => /manifest URL/.test(problem)));
   assert.ok(wrongTag.some((problem) => /download URL/.test(problem)));
 
+  const nextTag = expectedTag.replace(/\d+$/, (n) => String(Number(n) + 1));
   const split = checkManifest({
     ...manifest,
-    download: manifest.download.replace('v1.0.2-beta.1', 'v1.0.2-beta.2'),
+    download: manifest.download.replace(expectedTag, nextTag),
   }).problems;
-  assert.ok(split.some((problem) => /manifest URL names v1\.0\.2-beta\.1 but download URL names v1\.0\.2-beta\.2/.test(problem)));
+  assert.ok(split.some((problem) => new RegExp(`manifest URL names ${escape(expectedTag)} but download URL names ${escape(nextTag)}`).test(problem)));
 
   const badVersion = checkManifest({ ...manifest, version: '1.0' }).problems;
   assert.ok(badVersion.some((problem) => /major\.minor\.patch/.test(problem)));
