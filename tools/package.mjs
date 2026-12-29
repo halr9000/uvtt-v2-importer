@@ -6,7 +6,7 @@
 //
 // Checks, in order:
 //   1. module/module.json version is major.minor.patch.
-//   2. manifest and download URLs point at the same release tag as the version.
+//   2. manifest follows the latest public release; download names the versioned tag.
 //   3. The working tree matches the verified commit for module/ (no drift, no untracked files).
 //   4. The ZIP is built from that commit's module/ blobs, written deterministically,
 //      read back and compared byte-for-byte with the tree.
@@ -38,26 +38,19 @@ export function checkManifest(manifest, tag) {
   if (manifest.url !== REPO) problems.push(`module.json url ${JSON.stringify(manifest.url)} is not ${REPO}`);
   if (!tag) {
     const prefix = `${RELEASES}/`;
-    const fromManifest = typeof manifest.manifest === 'string' && manifest.manifest.startsWith(prefix)
-      ? manifest.manifest.slice(prefix.length).split('/')[0]
-      : null;
-    const fromDownload = typeof manifest.download === 'string' && manifest.download.startsWith(prefix)
+    tag = typeof manifest.download === 'string' && manifest.download.startsWith(prefix)
       ? manifest.download.slice(prefix.length).split('/')[0]
       : null;
-    if (!fromManifest || !fromDownload) {
-      problems.push('module.json manifest/download URLs do not point at a release tag');
+    if (!tag) {
+      problems.push('module.json download URL does not point at a release tag');
       return { tag: null, problems };
     }
-    if (fromManifest !== fromDownload) {
-      problems.push(`manifest URL names ${fromManifest} but download URL names ${fromDownload}`);
-    }
-    tag = fromManifest;
   }
   if (!TAG.test(tag)) problems.push(`release tag ${tag} is not v<major>.<minor>.<patch>[-channel]`);
   if (tag !== `v${manifest.version}` && !tag.startsWith(`v${manifest.version}-`)) {
     problems.push(`release tag ${tag} does not match module.json version ${manifest.version}`);
   }
-  const wantManifest = `${RELEASES}/${tag}/module.json`;
+  const wantManifest = `${REPO}/releases/latest/download/module.json`;
   const wantDownload = `${RELEASES}/${tag}/${manifest.id}.zip`;
   if (manifest.manifest !== wantManifest) {
     problems.push(`module.json manifest URL is ${manifest.manifest}; expected ${wantManifest}`);

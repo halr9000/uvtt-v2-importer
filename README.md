@@ -12,7 +12,7 @@ What Foundry can do with each UVTT v2 feature, what this module imports, and wha
 2. Paste this **Manifest URL** and click **Install**:
 
    ```text
-   https://github.com/halr9000/uvtt-v2-importer/releases/download/v1.0.2-beta.2/module.json
+   https://github.com/halr9000/uvtt-v2-importer/releases/latest/download/module.json
    ```
 
 3. In your world, enable **UVTT v2 Importer** under **Game Settings → Manage Modules**.

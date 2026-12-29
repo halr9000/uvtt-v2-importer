@@ -49,19 +49,23 @@ as `KNOWN` rows by gate 3.
 
 ## Cutting a release
 
-1. Bump `version` in `module/module.json` and point `manifest` and `download` at
-   the new tag (`https://github.com/halr9000/uvtt-v2-importer/releases/download/v<version>[-channel]/…`).
-   Gate 4 fails when `version` and the two URLs name different tags.
-2. Update the README manifest and demo links, run `node tools/ci-gates.mjs`, and
-   commit.
-3. Tag and push: `git tag -a v<version>-beta.<n> -m "..." && git push origin <tag>`.
-   The workflow runs all five gates on the tag, then re-runs them in the
-   `publish` job (`node tools/ci-gates.mjs --release "$GITHUB_REF_NAME"`). If any
-   gate fails, the job stops and `gh release create` never runs.
-4. Demo archives (`willowcross.uvtt2z`, `ravine.uvtt2z`, `bellwood.uvtt2z`) are
-   generated locally by `tools/demo.py` from sources in the gitignored `data/`
-   directory; they are not built in CI. Attach them to the published release with
-   `gh release upload <tag> <file.uvtt2z>`.
+1. Bump `version` in `module/module.json` and point `download` at the new
+   versioned tag. Keep `manifest` at `releases/latest/download/module.json`
+   so Foundry can discover updates.
+2. Run `node tools/ci-gates.mjs` and commit. Demo links stay pinned to the
+   release that contains those maps.
+3. Tag and push: `git tag -a v<version> -m "..." && git push origin <tag>`.
+   The workflow runs all five gates on the tag, then repeats them before
+   creating a GitHub release. A tag with a channel suffix is a GitHub
+   prerelease and is not sent to Foundry.
+4. After the GitHub release is public, the Foundry job verifies its manifest,
+   sends a dry run to the official Package Release API, then publishes that
+   version. The repository Actions secret `FOUNDRY_RELEASE_TOKEN` supplies
+   the package release token; never commit it. Retry a failed Foundry job
+   without changing the tag.
+5. Demo archives are generated locally by `tools/demo.py` from gitignored
+   `data/` sources. Attach updated demos with
+   `gh release upload <tag> <file.uvtt2z>` and update the README links.
 
 To rehearse the refusal locally, check out the tag and run
 `node tools/ci-gates.mjs --release <tag>`; a failing gate prints
