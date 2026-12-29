@@ -104,6 +104,11 @@ jobs:
       - name: Refuse to publish unless every gate passes on the tag
         run: node tools/ci-gates.mjs --release "$GITHUB_REF_NAME"
 
+      - name: Generate release installation notes
+        run: |
+          node tools/release-notes.mjs "$GITHUB_REF_NAME" > dist/release-notes.md
+          test -s dist/release-notes.md
+
       - name: Publish Foundry module release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -117,6 +122,7 @@ jobs:
             dist/uvtt-v2-importer.zip \
             module/module.json \
             --title "UVTT v2 Importer ${GITHUB_REF_NAME#v}" \
+            --notes "$(cat dist/release-notes.md)" \
             --generate-notes \
             "${prerelease[@]}"
   foundry:

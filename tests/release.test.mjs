@@ -20,7 +20,9 @@ test('README links to the official UVTT v2 specification and downloadable demos'
 test('beta uses a numeric Foundry version, a current manifest and pinned download', () => {
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert.match(readme, /\bbeta\b/i);
-  assert.ok(readme.includes(manifest.manifest));
+  assert.ok(readme.includes(`${manifest.url}/releases/latest`));
+  assert.ok(!readme.includes(manifest.manifest), 'README delegates version-specific install instructions to release notes');
+  assert.ok(readme.includes('https://foundryvtt.com/packages/uvtt-v2-importer'));
   assert.match(manifest.description, /RC2/i);
   assert.equal(manifest.manifest, `${manifest.url}/releases/latest/download/module.json`);
   assert.equal(manifest.download, `${release}/${manifest.id}.zip`);

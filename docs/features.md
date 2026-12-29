@@ -1,110 +1,126 @@
-# UVTT v2 feature coverage
+# UVTT v2 feature reference
 
-One row per UVTT v2 feature: what Foundry VTT v14 can do with it natively, what this module imports, and what is left to a workaround or another module.
+Find out how your map will behave in Foundry VTT v14. All imported scenes can be edited in Foundry. Optional modules can fill some gaps; none are required to use the importer.
 
-Checked against the published `2.0.0-rc2` specification (2026-09-24) and Foundry VTT 14.371. v1 `.dd2vtt` and `.df2vtt` archives are not read.
+✅ Supported · 🟡 Partial · ❌ Not implemented or not applicable (N/A)
 
-- **Foundry v14** — *Native*: a Foundry document field or behavior covers it. *Partial*: Foundry has something adjacent that loses part of the meaning. *No*: nothing in core covers it.
-- **This module** — *Supported*: imported in full. *Partial*: imported with the loss described in Notes, usually with an import warning. *Not built*: not imported.
-- Module links go to the Foundry package directory; each page was checked for a v14-verified release. Free and paid are marked.
-- Section numbers refer to the UVTT v2 specification; field names refer to `manifest.schema.json`, `geometry.schema.json` and `entities.schema.json`.
+Based on the [UVTT v2 RC2 specification](https://universalvtt.org/UNIVERSAL_VTT_V2_SPEC.html) and tested with Foundry 14.371. Field names and section numbers help mapmakers identify the corresponding export settings. Linked add-ons have v14-compatible releases; configure them separately.
 
-## Container and catalogue (§2, §6, §8.1)
+## Maps and floors
 
-| UVTT v2 feature | Foundry v14 | This module | Notes, workarounds and modules |
-| --- | --- | --- | --- |
-| `.uvtt2z` / `.gvtt` archive (§2.1, §2.2) | No — Foundry has no map-archive format; scenes are built in the Scenes sidebar or imported as Foundry scene JSON. | Supported — reads local ZIP archives, up to 16 per import. Only these two extensions are accepted. | Media is uploaded to `worlds/<world>/uvtt-v2-importer-<batch>/`. |
-| `manifest.json` (§8.1) | No — Scene and Level documents hold the equivalent fields. | Supported — read before any map. | `campaign_name` is recorded in the Scene flags. |
-| `map_catalog`, compound multi-floor archive (§2.2.1, §8.1) | Native — v14 Scene Levels hold several floors in one Scene. | Supported — **Stack matching floors** (on by default) merges compatible maps into one Scene with a Level per map; unchecked, each map is its own Scene. | An archive without `map_catalog` is rejected ([Known issues](../README.md#known-issues)). Cross-archive travel needs every connected archive in the same batch. |
-| `map_catalog[].z_index` (§8.1) | Native — a Level has elevation bottom and top. | Supported — `z_index × floor spacing` is the Level elevation; floor spacing is a dialog option, default 10. | Willowcross imports as one Scene whose Levels sit at 0–10 ft (tavern) and −10–0 ft (cellar); both are listed in the Scene Configuration **Levels** tab and Foundry's Levels control. |
-| `maps/<slug>/` folders and slug paths (§2.1, §2.3) | No — Foundry assets are flat paths in the Data directory. | Supported — member paths are validated as local relative paths. | External URLs in paths stop the import. |
-| `preview.webp` (§2.1) | Partial — Foundry shows a thumbnail generated from the background, not a supplied image. | Not built — the archive preview is ignored; a thumbnail is generated from the background after import. | Right-click a Scene → Regenerate Thumbnail ([Scenes](https://foundryvtt.com/article/scenes)). |
-| Compression rules: DEFLATE for `.json`, STORE for media (§2.1) | No — no archive container. | Partial — any member may use either method; the mandated pairing is not enforced. | ZIP32, sizes, limits, CRCs and header consistency are enforced. |
-| `manifest.hash` receipt, signed-archive integrity (§6.2) | No — core has no per-file integrity ledger. | Partial — every member is hashed and compared with the receipt before any JSON is parsed; a missing receipt warns and the import continues. | The receipt proves the archive is internally consistent, not who published it. |
-| Root single-map archive (root `geometry.json`, `entities.json`) | No. | Not built — fails with `Invalid map_catalog` ([Known issues](../README.md#known-issues)). | The rc2 catalogue layout is the only accepted one. |
-| Published schema lint (`manifest`, `geometry`, `entities`) | — | Partial — advisory warnings against both published snapshots; the rc2 `manifest.schema.json` is unusable, so manifests are judged against `v2.0.0` only. | See [Conformance gate exceptions](../README.md#conformance-gate-exceptions). |
+| UVTT v2 feature | Importer | Notes | Workarounds |
+| --- | :---: | --- | --- |
+| Map archives (`.uvtt2z`, `.gvtt`, §2) | ✅ | Up to 16 archives per import | |
+| Map catalogue (`map_catalog`, §2.2.1) | ✅ | Multiple maps in one archive; stack as floors or separate scenes | |
+| Floor elevation (`z_index`, §8.1) | ✅ | Configurable floor spacing, default 10 units | |
+| Campaign metadata (`manifest.json`, §8.1) | ✅ | Campaign name retained in scene flags | |
+| Map folders and slugs (§2.3) | ✅ | Safe relative asset paths | |
+| Map origin and coordinates (§4.1) | ✅ | Aligned to the artwork | |
+| Square grid (§3.1) | ✅ | Native square grid | |
+| Grid size, scale and units (§8.2) | 🟡 | Horizontal spacing used for unequal cell dimensions | |
+| Hex grid (`orientation`, `offset`, §3.1) | 🟡 | Native hex grid; offset takes precedence if settings conflict | |
+| Isometric grid (§3.1) | 🟡 | Gridless scene; artwork unchanged | [Isometric Perspective](https://foundryvtt.com/packages/isometric-perspective) (free) for isometric canvas and tokens |
+| Archive compression (§2.1) | 🟡 | STORE and DEFLATE accepted; file-type pairing optional | |
+| Archive preview (`preview.webp`, §2.1) | ❌ | Foundry generates its own scene thumbnail | |
+| Root-only single-map layout | ❌ | Requires a map catalogue | |
+| UVTT v1 and export (§1.1, §7) | ❌ | Not implemented | |
 
-## Geometry (§3, §4, §8.2)
+## Walls, doors and roofs
 
-| UVTT v2 feature | Foundry v14 | This module | Notes, workarounds and modules |
-| --- | --- | --- | --- |
-| Cartesian coordinates and `map_origin` (§4.1) | Native — the canvas is a pixel plane. | Supported — grid coordinates are projected onto the background once its pixel size is read. | |
-| `resolution.grid_size`, `units_per_grid`, `unit_name` (§8.2) | Native — grid size in pixels, distance per square and units per Scene. | Partial — unequal `grid_size.x` and `.y` use the horizontal spacing ([Known issues](../README.md#known-issues)). | |
-| Square topology (§3.1) | Native — `GRID_TYPES.SQUARE`. | Supported. | |
-| Hex topology with `orientation` and `offset` (§3.1) | Native — four offset hex types, odd and even rows and columns. | Partial — `offset` selects the Foundry grid; an `orientation` that contradicts it warns and the offset wins ([Known issues](../README.md#known-issues)). | |
-| Isometric topology and `isometric_ratio` (§3.1) | No — `CONST.GRID_TYPES` offers gridless, square and four hex layouts. | Partial — imports gridless with no skew correction ([Known issues](../README.md#known-issues)). | [Isometric Perspective](https://foundryvtt.com/packages/isometric-perspective) (free, v14 verified) skews the canvas, tokens and tiles to an isometric projection; grid alignment for isometric art is not solved by it. |
-| SVG path commands `move`, `line`, `bezier` (§4.2) | Partial — a Wall is one straight segment (`c`, four integers); curves cannot be stored. | Supported — each cubic Bézier is flattened at the reference 10 subdivisions, then simplified to straight segments. | |
-| `height` bottom and top on walls and portals (§4.2) | Partial — walls have no height; elevation belongs to Levels, tiles and regions. | Partial — stored in the document flags, not enforced. | [Nik's Wall Height](https://foundryvtt.com/packages/niks-wall-height) (free, v14.371 verified) gives walls a bottom and top elevation that vision, light, sound and movement respect. |
-| Portal geometry `path` (§8.2) and the legacy `line` form (`v2.0.0` schema) | Native — portals are straight wall segments. | Supported — `path` vectors and `line.p1`/`line.p2` both import; a portal with neither is skipped with a warning. | The rc2 specification writes `path`; the rc2 suite rejects `line` ([Conformance gate exceptions](../README.md#conformance-gate-exceptions)). |
-| Wall and portal z-order (§8.2) | Native — walls and portals have no z-order; overhead art is ordered by Tile elevation and sort order. | Not built — neither published schema declares a z-order for walls or portals, so there is nothing to import. | `sync_id`, `visibility`, `height`, states and source ids are kept in flags. |
-| `directional_blocks` left/right per sense (§4.3) | Partial — `Wall.dir` is one direction for the whole wall, not one per sense. | Partial — when the two sides block different senses the wall is split into two one-directional walls. | |
-| `blocks` light, sight, sound, movement (§8.2; on walls in the `v2.0.0` schema, on portals in both) | Native — per-wall `light`, `sight`, `sound` (0, 10, 20) and `move` values. | Supported — a listed sense blocks, an unlisted sense passes, `movement` maps to `move`. | |
-| Wall types `standard`, `terrain`, `invisible` (§8.2) | Native — wall presets solid, terrain and invisible. | Supported — without a `blocks` list the type selects the Foundry preset. | `illusory` has no preset and imports as a solid wall. |
-| `states.ethereal` (§4.4) | Partial — no map-wide switch; walls are edited one at a time. | Partial — applies to walls without a `blocks` list: movement and sight pass, light and sound still block. | Manual: set a wall's Sight and Movement to None in Wall Controls ([Walls](https://foundryvtt.com/article/walls)). |
-| `states.disbelieved_by` on illusory walls (§4.4) | No — walls have no per-player state. | Not built — client ids are stored in flags and warned about. | [GM Tools: Perceived Reality](https://foundryvtt.com/packages/perceived-reality) (free, v14 verified) reveals doors and secret doors per perception group; plain walls are not covered. Otherwise the GM edits the wall by hand. |
-| Portal `type` door, window, secret and `sub_type` standard, sliding, secret (§8.2) | Native — door types none, door and secret; a window is a door-type wall that blocks movement only. | Supported — `type: secret` and `sub_type: secret` both import a secret door; `sliding` sets the slide animation; a window blocks movement only. | |
-| Portal `state` open, closed, locked, broken (§8.2) | Partial — door states are closed, open and locked only. | Partial — `broken` imports as an open door with a warning and `state: broken` in flags ([Known issues](../README.md#known-issues)). | Manual: a door that must never close can be set to door type none, which makes it a plain wall. |
-| Portal `visuals` `uri_open`, `uri_closed`, `uri_broken` (§8.2) | Partial — one door texture with configurable animation; no per-state artwork. | Partial — not applied and warned about, except `sliding`, which sets the slide animation. | Set the door texture and animation type in Wall Controls ([Walls](https://foundryvtt.com/article/walls)). |
-| `visibility` `gm_only` and `hidden` on walls and portals (§8.2) | No — walls have no visibility field or GM-only role. | Partial — `hidden` blocks nothing; `gm_only` still blocks and warns ([Known issues](../README.md#known-issues)). | Perceived Reality covers doors and secret doors per player. |
-| Vertex snapping within 0.05 units (§4.5) | — (Foundry wall snapping is a drawing aid, not an import rule.) | Supported — endpoints of walls, portals and zones are unioned and snapped before projection. | |
-| `zones` polygon paths and `traits` (§4.6) | Native — Regions take polygon shapes and store arbitrary traits in flags. | Supported — one Region per zone. | Unknown or flavor traits are kept in the flags. |
-| `difficult_terrain`, `greater_difficult_terrain` (§4.6) | Native — `modifyMovementCost` region behavior with a per-action difficulty multiplier. | Supported — walking difficulty 2, or 3 for greater difficult terrain. | |
-| `hazardous` (§4.6) | Partial — a Region can pause the game; damage and penalties are game-system rules. | Partial — pauses the game once on entry, with a warning ([Known issues](../README.md#known-issues)). | Manual: add the system's damage or effect through a region behavior such as `applyActiveEffect`, or a system macro ([Scene Regions](https://foundryvtt.com/article/scene-regions)). |
-| `obscured` (§4.6) | Partial — a Region restricts a sense across its boundary; tokens inside its shape are not concealed. | Partial — sight restriction on the region edge, with a warning ([Known issues](../README.md#known-issues)). | Manual: add a darkness light or a vision-limiting environment over the same area ([Lighting](https://foundryvtt.com/article/lighting)). |
-| `narrative_boundary` (§4.6) | No — Foundry has no narrative zone type. | Partial — flagged Region marker with a warning. | Manual: name the Region and use a color. |
-| Zone `properties.visibility` (§4.6) | Native — region visibility levels and a hidden flag. | Supported — `gm_only` → Gamemaster, `always` → Always, `hidden` → hidden, which makes the Region inactive. | |
-| `overhead` roofs: `polygon`, `image.uri`, `height`, `visibility` (§8.2) | Partial — an overhead Tile is a rectangle with elevation, occlusion modes and light and weather restrictions. | Partial — the image becomes a Tile over the bounding rectangle; a shelter Region follows the roof polygon ([Known issues](../README.md#known-issues)). | Manual: split a non-rectangular roof into several tiles. |
+| UVTT v2 feature | Importer | Notes | Workarounds |
+| --- | :---: | --- | --- |
+| Standard, terrain and invisible walls (§8.2) | ✅ | Editable walls with matching presets | |
+| Wall and portal paths (`move`, `line`, `bezier`, §4.2) | ✅ | Straight segments follow curves and irregular boundaries | |
+| Portal geometry (`path` and legacy `line`, §8.2) | ✅ | Both UVTT v2 formats accepted | |
+| Blocking senses (`blocks`, §8.2) | ✅ | Movement, sight, light and sound set independently | |
+| Doors, windows and secret doors (§8.2) | ✅ | Native portals; sliding doors animate | |
+| Vertex snapping (§4.5) | ✅ | Joins endpoints within 0.05 grid units | |
+| Directional blocking (§4.3) | 🟡 | Splits walls when each side blocks different senses | |
+| Door states (§8.2) | 🟡 | Open, closed and locked; broken doors import open | |
+| Door artwork (`visuals`, §8.2) | 🟡 | Sliding animation retained; state-specific images omitted | Choose a door texture in Wall Controls |
+| Wall and portal height (§4.2) | 🟡 | Elevations retained as metadata | [Nik's Wall Height](https://foundryvtt.com/packages/niks-wall-height) (free); set height on the imported walls |
+| Ethereal walls (`states.ethereal`, §4.4) | 🟡 | Sight and movement pass unless explicit blocking is set | Adjust Sight and Movement in Wall Controls |
+| Wall and portal visibility (§8.2) | 🟡 | Hidden walls stop blocking; GM-only walls remain barriers | [Perceived Reality](https://foundryvtt.com/packages/perceived-reality) (free) for player-specific doors |
+| Illusory walls (`states.disbelieved_by`, §4.4) | 🟡 | Solid walls; disbelief metadata retained | GM adjusts the wall as needed |
+| Roofs (`overhead`, §8.2) | 🟡 | Rectangular overhead tile; shelter follows actual polygon | Split irregular roof art into smaller tiles |
+| Wall and portal drawing order | ❌ | N/A | |
 
-## Entities (§5, §8.3)
+## Terrain and regions
 
-| UVTT v2 feature | Foundry v14 | This module | Notes, workarounds and modules |
-| --- | --- | --- | --- |
-| Light `position` x, y, z (§5.1) | Native — x, y and elevation on a Level. | Supported — z is added to the Level's base elevation. | |
-| `bright_radius`, `dim_radius` (§8.3) | Native — light `bright` and `dim` in distance units. | Supported. | |
-| `color` (§8.3) | Native — light tint. | Supported — six-digit hex values are applied. | |
-| `type` point or directional, with `cone.rotation` and `cone.arc` (§5.1) | Native — light angle and rotation. | Supported — arc clamped to 1–360, rotation normalised to the scene heading. | |
-| `decay` linear or inverse_square (§5.1) | Partial — attenuation is a 0–1 fade value, not a named decay model. | Partial — `linear` → 0.5 and `inverse_square` → 0.8; there is no physical inverse-square falloff. | |
-| `animation` flicker or pulse with `speed` and `intensity_variance` (§8.3) | Native — light animation types with speed and intensity 1–10. | Partial — `flicker` becomes torch; speed and variance are rescaled to the 1–10 fields. | Other animations are chosen in the light config; Foundry's light `shadows` depth has no UVTT field and keeps its default ([Lighting](https://foundryvtt.com/article/lighting)). |
-| Light `visibility` and `sync_id` (§8.3) | Partial — one hidden flag hides a light from everyone; there is no GM-only light. | Partial — `gm_only` and `hidden` both set hidden, `gm_only` with a warning ([Known issues](../README.md#known-issues)); `sync_id` is stored in flags. | Perceived Reality restricts a light to perception groups (free, v14 verified). |
-| Ambient sound zone circle: `center`, `radius`, `volume_max` (§5.4) | Native — an Ambient Sound is a circle with a radius in distance units, volume easing and a maximum volume. | Supported — `volume_max` sets maximum volume and the radius is written in distance units, which Foundry scales to scene pixels. | |
-| `fade_radius` (§5.4) | Partial — volume easing is a cosine falloff to the full radius; there is no separate boundary and fade buffer. | Partial — the radius is boundary plus fade with easing on, and fade 0 turns easing off ([Known issues](../README.md#known-issues)). | A single Ambient Sound cannot express a boundary and fade buffer separately. |
-| Polygon audio zone `points` (§8.3) | No — ambient sound areas are circles. | Partial — centroid plus furthest vertex, with a warning ([Known issues](../README.md#known-issues)). | |
-| `muffled_by_geometry` (§5.4) | Native — **Constrained by Walls** stops the sound at sound-blocking walls. | Supported — walls block unless `muffled_by_geometry` is false. | |
-| `muffling_factor` (§5.4) | Partial — a wall-constrained sound is muffled with a lowpass effect whose type and strength are set per sound, not carried from the archive. | Partial — not applied, warned about ([Known issues](../README.md#known-issues)). | Manual: set the sound's muffled effect in the Ambient Sound configuration. |
-| Audio zone `visibility` and `sync_id` (§8.3) | Partial — hidden silences the sound for everyone; there is no GM-only sound. | Partial — `gm_only` hides it with a warning; `sync_id` is stored in flags. | [SONAR VTT](https://foundryvtt.com/packages/sonar-vtt) (paid, v14 verified) chooses which players hear a source. |
-| Global `audio.music` and `audio.ambience`, tiers 1 and 2 (§5.4, §8.1, §8.3) | Native — Playlists, referenced from the Scene's Scene Playlist field. | Supported — one simultaneous-mode Playlist per Scene, one track per layer, on the music and environment channels. | Both layers play together; Foundry has no separate music and ambience tier behaviour. |
-| `crossfade_duration` (§8.1, §8.3) | Partial — Playlist and PlaylistSound have a fade in milliseconds; there is no scheduled crossfade between tracks. | Partial — the longest crossfade becomes the Playlist and sound fade ([Known issues](../README.md#known-issues)). | |
-| Emitter `type` rain, snow, fog, embers, magic (§5.5) | Partial — six scene-wide presets: leaves, rain, rainStorm, blizzard, snow and fog. | Partial — matching presets are applied; `embers` and `magic` have none and warn ([Known issues](../README.md#known-issues)). | [Gambit's FXMaster](https://foundryvtt.com/packages/fxmaster) (free, v14 verified) adds particle effects, configured and applied per scene. |
-| `is_global` and `bounds` (§5.5) | Partial — weather is one preset per Scene; `suppressWeather` Regions cut holes in it. | Partial — a local emitter carves its bounds out of the map with a hole shape; an emitter whose height reaches no Level is dropped ([Known issues](../README.md#known-issues)). | [FXMaster+](https://foundryvtt.com/packages/fxmaster-plus) (paid, requires FXMaster) applies effects through Regions for localised weather. |
-| Emitter `height` (§5.5) | No — weather has no vertical bounds. | Partial — decides which Levels receive the preset; Levels outside the range get a `suppressWeather` Region. | |
-| Emitter `properties`: `intensity`, `speed`, `angle`, `color`, `render_layer`, `collision_mode`, `wind_influence` (§5.5) | No — core presets expose no per-emitter settings. | Not built — warned about and dropped ([Known issues](../README.md#known-issues)). | FXMaster and FXMaster+ expose particle settings of their own; nothing reads these fields. |
-| `manifest.environment.global_wind` (§8.1) | No. | Not built — ignored. | |
-| `landing_zones` `coordinates`, `is_default` (§5.2) | Native — a Region is a teleport destination and a Scene has an initial view. | Supported — each landing zone becomes a circle Region; the default sets the initial view; two defaults stop the import. | |
-| `camera_zoom_level` (§5.2) | Native — the Scene initial view has a scale. | Supported — clamped to 0.25–3. | Initial view is editable under Scene → Initial View Position ([Scenes](https://foundryvtt.com/article/scenes)). |
-| `heading_degrees` (§5.2) | No — arrival Regions have no facing. | Not built — stored in flags. | Manual: the player or GM turns the token after arrival. |
-| `events` `type: teleport`, `intra_map` `internal://` (§2.2.1, §5.3) | Native — `teleportToken` Region behavior. | Supported — the destination must be a landing zone in the same archive. | |
-| `inter_map` `relative://` (§2.2.2) | Native — a destination Region may be in another Scene. | Supported — needs the peer archive in the same import batch and a unique matching landing zone. | |
-| `destination.relative_offset` (§5.3) | Native — placement relative to the arrival Region keeps party formation. | Supported. | |
-| `destination.fade_transition` (§8.3) | Partial — Scene transitions have types (fade, swirl, waterDrop, morph) and a duration. | Partial — both values become an 800 ms fade. | Choose another transition type on the behavior ([Scene Regions](https://foundryvtt.com/article/scene-regions)). |
-| `destination.prediction_trigger_radius` (§5.3) | No — nothing preloads by proximity. | Not built — ignored. | Manual: right-click the Scene → Preload Scene before play ([Scenes](https://foundryvtt.com/article/scenes)). |
-| `conditions.requires_interaction`, `interaction_key` (§8.3) | Partial — a teleport can ask the moving user to confirm; there is no interaction key. | Partial — `requires_interaction` turns on the confirm prompt with Foundry's own wording; `interaction_key` is not read. | Set the dialog wording on the behavior itself. |
-| `conditions.is_active`, `key_item_required`, `allowed_modes` (§8.3) | No — core teleport cannot test an item or a movement mode. | Partial — a route that cannot honestly fire for a walking token imports disabled with the reason in flags; a mode list that includes walking fires for every mode ([Known issues](../README.md#known-issues)). | [Region Behaviour Adjustments](https://foundryvtt.com/packages/regionba) (free, v14 verified) adds a Conditional Trigger behavior (item in token, door state, macro, script), Change Movement Type and Prevent Movement. |
-| `portal_dependency`: `portal_id`, `allowed_states`, `lock_feedback_message` (§5.3) | Partial — no door gate on teleport; `toggleBehavior` enables or disables other behaviors and `displayScrollingText` shows text. | Partial — with the module enabled and an active GM, the route is disabled while the door sits in a disallowed state and the message shows while it is closed ([Known issues](../README.md#known-issues)). | Without the module, the Region state is fixed at import. |
-| Event `type: trap`, and the switch events that toggle traps (§5.3) | Partial — a Region can pause the game; the trap's effect is game-system rules. | Partial — pauses the game once with a warning ([Known issues](../README.md#known-issues)). | Manual: add the effect with a region behavior or a system macro ([Scene Regions](https://foundryvtt.com/article/scene-regions)). |
-| Event `type: trigger` and `actions` `set_property`, `trigger_event`, `play_sound` (§8.3) | Partial — `toggleBehavior` toggles other behaviors; core has no play-sound behavior. | Partial — `trigger_event` and `set_property` on `is_active`, `active` or `enabled` become `toggleBehavior` on token enter; every other action is recorded in the region flags and warned about ([Known issues](../README.md#known-issues)). | Region Behaviour Adjustments adds Play Sound, Change Door State, Change Visibility and Toggle Behavior chains; [Monk's Active Tile Triggers](https://foundryvtt.com/packages/monks-active-tiles/) (free, v14 verified) scripts tile and region triggers. |
-| Event `visibility` and `sync_id` (§8.3) | Native — region visibility levels and the hidden flag. | Supported — `gm_only` → Gamemaster, `always` → Always, `hidden` → hidden and inactive; `sync_id` is stored in flags. | |
-| `sync_id` groups across documents (§5) | No — Foundry has no cross-document synchronisation group. | Partial — recorded on each document and warned about once per group; not enforced ([Known issues](../README.md#known-issues)). | [Smart Doors](https://foundryvtt.com/packages/smart-doors) (free, v14 verified) synchronises doors through named groups, across Scenes. |
+| UVTT v2 feature | Importer | Notes | Workarounds |
+| --- | :---: | --- | --- |
+| Terrain zones (`zones`, §4.6) | ✅ | Editable polygon regions; custom traits retained | |
+| Difficult and greater difficult terrain (§4.6) | ✅ | Walking costs 2× or 3× | |
+| Zone visibility (§4.6) | ✅ | GM-only, always visible or hidden/inactive | |
+| Hazards (`hazardous`, §4.6) | 🟡 | Pauses the game once on entry | Add a system effect or damage in [Scene Regions](https://foundryvtt.com/article/scene-regions) |
+| Obscured areas (§4.6) | 🟡 | Restricts sight across the region boundary | Add darkness or a vision-limiting environment |
+| Narrative boundaries (§4.6) | 🟡 | Editable region marker | Name and color the region |
 
-## Security and platform (§3.2, §6, §7)
+## Lighting
 
-| UVTT v2 feature | Foundry v14 | This module | Notes, workarounds and modules |
-| --- | --- | --- | --- |
-| `.uvtt2k` backend and AES-256-GCM protected entries (`*.enc`, ZIP-encrypted members) (§6.1) | No — Foundry asset handling has no key management. | Partial — encrypted members are skipped with a warning. | |
-| Public `basemap.webp`, 50 px per grid (§6.1.1) | Native — any image can be a Scene background. | Supported — used as the background when the high-resolution map is encrypted or unreachable, with a `Using public basemap` warning. | Ambiguous image candidates stop the import and ask for `image.uri`. |
-| Protected-layer rules: volatile memory, Web Crypto `TransformStream` decryption (§6.1.2) | No. | Not built — no decryption is performed. | |
-| ZKS clearinghouse, `encryption_handshake`, HMAC key derivation (§6.3) | No. | Not built — handshake fields are validated as document content only. | |
-| Archive integrity from `manifest.hash` (§6.2) | No core equivalent. | Partial — verified when present, warned when absent; see Container and catalogue. | |
-| `.uvtt2a` asset packs (§2, §6) | No — Foundry keeps its own Data folders and compendia. | Not built — only `.uvtt2z` and `.gvtt` files are accepted. | |
-| `hardware_profile`: `minimum_pipeline`, `recommended_pipeline`, `requires_compute_shaders` (§3.2) | No — Foundry has no per-map renderer declaration; each client chooses its own graphics settings. | Not built — parsed and validated only. | Manual: players lower Performance Mode in Configure Settings. |
-| WebGPU purge assertion (§1.3) | No — it targets a VTT client renderer, and Foundry renders its own canvas. | Not built — out of scope for an importer ([Conformance gate exceptions](../README.md#conformance-gate-exceptions)). | |
-| v1 `.dd2vtt` / `.df2vtt` archives and the IMNM router, graceful degradation export (§1.1, §7.1, §7.2) | No. | Not built — v1 archives are not read, and the module imports only. | |
+| UVTT v2 feature | Importer | Notes | Workarounds |
+| --- | :---: | --- | --- |
+| Light position and elevation (§5.1) | ✅ | Placed at the source on the correct floor | |
+| Bright and dim radius (§8.3) | ✅ | Range in scene distance units | |
+| Light color (§8.3) | ✅ | Hex color applied | |
+| Point and directional lights (§5.1) | ✅ | Cone angle and rotation retained | |
+| Light falloff (`decay`, §5.1) | 🟡 | Linear and inverse-square mapped to attenuation settings | |
+| Flicker and pulse animation (§8.3) | 🟡 | Flicker becomes torch; speed and intensity rescaled | Edit animation in Lighting Controls |
+| Light visibility (§8.3) | 🟡 | GM-only and hidden lights hidden from everyone | [Perceived Reality](https://foundryvtt.com/packages/perceived-reality) (free) for perception-group lights |
+
+## Audio
+
+| UVTT v2 feature | Importer | Notes | Workarounds |
+| --- | :---: | --- | --- |
+| Circular sound zones (§5.4) | ✅ | Local ambient sound, range and maximum volume | |
+| Wall-constrained sound (`muffled_by_geometry`, §5.4) | ✅ | Sound responds to blocking walls | |
+| Global music and ambience (`audio.music`, `audio.ambience`, §5.4) | ✅ | Scene playlist with simultaneous tracks on music and environment channels | |
+| Sound fade radius (§5.4) | 🟡 | Combined range with gradual volume falloff | |
+| Polygon sound zones (§8.3) | 🟡 | Converted to a covering circle | |
+| Sound muffling strength (§5.4) | 🟡 | Uses Foundry's configured muffling | Set the muffled effect in Ambient Sound configuration |
+| Audio visibility (§8.3) | 🟡 | GM-only and hidden sounds silenced for everyone | [SONAR VTT](https://foundryvtt.com/packages/sonar-vtt) (paid) for per-player sound |
+| Crossfade duration (§8.1, §8.3) | 🟡 | Mapped to playlist and track fade | |
+
+## Weather
+
+| UVTT v2 feature | Importer | Notes | Workarounds |
+| --- | :---: | --- | --- |
+| Rain, snow and fog emitters (§5.5) | 🟡 | One matching weather preset per scene; embers and magic omitted | [FXMaster](https://foundryvtt.com/packages/fxmaster) (free) for additional particle effects |
+| Local weather bounds (§5.5) | 🟡 | Weather suppressed outside the emitter area | [FXMaster+](https://foundryvtt.com/packages/fxmaster-plus) (paid, requires FXMaster) for region effects |
+| Emitter height (§5.5) | 🟡 | Weather limited to intersecting floors | |
+| Emitter intensity, speed, angle, color and collision (§5.5) | ❌ | Not implemented | |
+| Global wind (`manifest.environment.global_wind`, §8.1) | ❌ | Not implemented | |
+
+## Travel and events
+
+| UVTT v2 feature | Importer | Notes | Workarounds |
+| --- | :---: | --- | --- |
+| Landing zones (§5.2) | ✅ | Arrival regions; default sets initial scene view | |
+| Initial camera zoom (§5.2) | ✅ | Scale limited to 0.25–3 | |
+| Travel inside an archive (`internal://`, §2.2.1) | ✅ | Links maps and floors to named landing zones | |
+| Travel between archives (`relative://`, §2.2.2) | ✅ | Select original connected archives in the same import | |
+| Relative arrival placement (§5.3) | ✅ | Preserves party formation | |
+| Event visibility (§8.3) | ✅ | GM-only, always visible or hidden/inactive regions | |
+| Travel fade transition (§8.3) | 🟡 | Converted to an 800 ms fade | Choose a transition in Region Behaviors |
+| Travel confirmation (`requires_interaction`, `interaction_key`, §8.3) | 🟡 | Foundry confirmation prompt; custom key wording omitted | |
+| Conditional travel (`is_active`, `key_item_required`, `allowed_modes`, §8.3) | 🟡 | Inactive, item-gated or non-walking routes disabled. Walking-enabled routes allow all movement modes. | [Region Behaviour Adjustments](https://foundryvtt.com/packages/regionba) (free) for conditional triggers |
+| Door-locked travel (`portal_dependency`, §5.3) | 🟡 | Checks door state and shows lock message with an active GM and importer enabled | |
+| Trap events (§5.3) | 🟡 | Pauses the game once on entry; trap effects left to the GM | Add a system effect in Scene Regions |
+| Trigger events and actions (§8.3) | 🟡 | Toggles compatible traps and routes on entry; other actions retained as metadata | [Region Behaviour Adjustments](https://foundryvtt.com/packages/regionba) or [Monk's Active Tile Triggers](https://foundryvtt.com/packages/monks-active-tiles/) (free) for custom actions |
+| Synchronized groups (`sync_id`, §5) | 🟡 | Group metadata retained for walls, portals, lights, sounds and events | [Smart Doors](https://foundryvtt.com/packages/smart-doors) (free) for connected door groups |
+| Arrival facing (`heading_degrees`, §5.2) | ❌ | Not implemented | |
+| Proximity preloading (`prediction_trigger_radius`, §5.3) | ❌ | Not implemented | |
+
+## Archive integrity and protected assets
+
+| UVTT v2 feature | Importer | Notes | Workarounds |
+| --- | :---: | --- | --- |
+| Public basemap (`basemap.webp`, §6.1.1) | ✅ | Fallback when protected high-resolution art is inaccessible | |
+| Integrity checks (`manifest.hash`, §6.2) | 🟡 | Checks every member when a receipt exists; warns if absent | |
+| Schema validation (§8) | 🟡 | Advisory checks against both published snapshots | |
+| Encrypted archives and members (`.uvtt2k`, §6.1) | ❌ | Encrypted content skipped; public assets may import | |
+| Protected-layer decryption (§6.1.2) | ❌ | Not implemented | |
+| Clearinghouse and key exchange (§6.3) | ❌ | Not implemented | |
+| Asset packs (`.uvtt2a`, §6) | ❌ | Not implemented | |
+| Renderer hardware profile (`hardware_profile`, §3.2) | ❌ | N/A | |
+| WebGPU purge assertion (§1.3) | ❌ | N/A | |

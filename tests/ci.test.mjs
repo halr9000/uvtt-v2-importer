@@ -63,8 +63,9 @@ test('the workflow does not touch upstream repositories or issues', () => {
   assert.ok(!/push:[\s\S]{0,200}upstream/.test(workflow));
 });
 
-test('the README points contributors at the gates', () => {
-  assert.ok(readme.includes('node tools/ci-gates.mjs'));
+test('the README points developers to the contributing guide', () => {
+  assert.ok(contributing.includes('node tools/ci-gates.mjs'));
+  assert.ok(!readme.includes('node tools/ci-gates.mjs'));
   assert.ok(readme.includes('CONTRIBUTING.md'));
 });
 
@@ -107,4 +108,11 @@ test('the module ZIP round-trips and detects tampering', () => {
   assert.equal(sha256(back.get('module.json')), sha256(files[0].data));
   assert.equal(sha256(back.get('reference/part.mjs')), sha256(files[1].data));
   assert.equal(buildZip(files).equals(zip), true, 'the archive must be reproducible byte-for-byte');
+});
+
+test('the release builds installation notes before publishing', () => {
+  assert.ok(workflow.includes('node tools/release-notes.mjs "$GITHUB_REF_NAME" > dist/release-notes.md'));
+  assert.ok(workflow.includes('test -s dist/release-notes.md'));
+  assert.ok(workflow.includes('--notes "$(cat dist/release-notes.md)"'));
+  assert.ok(workflow.indexOf('Generate release installation notes') < workflow.indexOf('gh release create'));
 });
