@@ -216,7 +216,7 @@ function upstreamSuiteCross(version) {
   const other = VERSIONS.find((entry) => entry.key === version.other);
   const suite = path.join(root, 'tests/upstream', other.key, 'master-test-suite.py');
   const result = run('python3', [suite, fixturePath(version, 'campaign.uvtt2z'), '--quiet']);
-  const last = result.text.split('\n').pop();
+  const last = result.text.split('\n').pop() || result.error?.message || `exit ${result.status}`;
   if (result.ok) {
     add('upstream-suite-cross-version', version.label, 'PASS', `${other.label} suite also accepts the archive`);
   } else if (/deprecated 'line' object instead of 'path'/.test(result.text)) {
@@ -233,7 +233,7 @@ function upstreamGo(version, scratch) {
     return;
   }
   const source = path.join(root, 'tests/upstream', version.key, 'validate_conformance.go');
-  const binary = path.join(scratch, `validator-${version.key}`);
+  const binary = path.join(scratch, `validator-${version.key}${process.platform === "win32" ? ".exe" : ""}`);
   const build = run('go', ['build', '-o', binary, source]);
   if (!build.ok) {
     add('upstream-go-validator', version.label, 'FAIL', `go build failed: ${build.text.split('\n').slice(0, 3).join(' ')}`);
@@ -244,7 +244,7 @@ function upstreamGo(version, scratch) {
     'v2.0.0': /missing core package specification file: 'geometry\.json'/,
     rc2: /untracked file found in container/,
   };
-  const last = result.text.split('\n').pop();
+  const last = result.text.split('\n').pop() || result.error?.message || `exit ${result.status}`;
   if (result.ok) {
     add('upstream-go-validator', version.label, 'PASS', 'archive conforms');
   } else if (reasons[version.key].test(result.text)) {
